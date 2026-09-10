@@ -32,12 +32,43 @@ function fixImgs(html, base) {
   );
 }
 
-// renderMd：① 先把數學式抽出來用佔位符保護（避免 marked 把 _ ^ * \ 當 markdown 吃掉）
-// ② marked 轉散文 ③ 用 KaTeX 把數學還原 ④ 改寫相對圖片路徑。
+// 把 ``` 圍欄與行內 `code` 先換成佔位符——裡面的 $ 是字面值（shell/PHP 變數、LaTeX 範例…），
+// 不是數學式。抽完數學式立刻還原，所以 marked 看到的文字跟沒遮過完全一樣。
+function maskCode(text, store) {
+  const lines = text.split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const open = lines[i].match(/^[ \t]{0,3}(`{3,}|~{3,})/);
+    if (!open) { out.push(lines[i]); i += 1; continue; }
+    const ch = open[1][0], len = open[1].length;
+    const buf = [lines[i]];
+    i += 1;
+    while (i < lines.length) {
+      buf.push(lines[i]);
+      const close = lines[i].match(/^[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/);
+      i += 1;
+      if (close && close[1][0] === ch && close[1].length >= len) break;
+    }
+    out.push(`@@C${store.push(buf.join('\n')) - 1}@@`);
+  }
+  return out.join('\n').replace(/`+[^`\n]*`+/g, (m) => `@@C${store.push(m) - 1}@@`);
+}
+
+function unmaskCode(text, store) {
+  return text.replace(/@@C(\d+)@@/g, (m, i) => store[i]);
+}
+
+// renderMd：① 先遮住程式碼（它們裡面的 $ 不是數學）② 把數學式抽出來用佔位符保護
+// （避免 marked 把 _ ^ * \ 當 markdown 吃掉）③ 還原程式碼 ④ marked 轉散文
+// ⑤ 用 KaTeX 把數學還原 ⑥ 改寫相對圖片路徑。
 function renderMd(text, base) {
   const math = [];
+  const code = [];
+  text = maskCode(text, code);
   text = text.replace(/\$\$([\s\S]+?)\$\$/g, (m, x) => `@@M${math.push([x, true]) - 1}@@`);
   text = text.replace(/\$([^$\n]+?)\$/g, (m, x) => `@@M${math.push([x, false]) - 1}@@`);
+  text = unmaskCode(text, code);
   return fixImgs(restoreMath(marked.parse(text), math), base);
 }
 
