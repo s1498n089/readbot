@@ -1,6 +1,11 @@
-"""Breeze TTS 2（BreezeBlue，3B；權重與自架輸出僅限研究／非商用）。
-做法：先用 voice design（RB_VOICE＝中文聲音描述）生一段 ~8 秒參考音，之後每句都 clone 這段參考音 → 整章音色一致。
-README 的中文範例是簡體，所以送進模型前先轉簡體（t2s，只影響字形、不影響讀音）。"""
+"""Breeze TTS 2（BreezeBlue，3B；權重與自己跑出來的音檔限研究／非商用）。
+聲音（narrate.py colab 會設好環境變數）：
+  RB_REF_AUDIO＋RB_REF_TEXT  使用者自己的錄音＋逐字稿檔 → 直接複製這個聲音
+  RB_VOICE                   中文聲音描述 → 先用 voice design 生一段參考音，整章都複製它（音色才一致）
+  都沒給                      用預設描述
+參考音依聲音分開存在 /content/rb/ref/，不同聲音不共用。
+官方範例是簡體，送進模型前先轉簡體（t2s，只影響字形、不影響讀音）。"""
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -37,14 +42,21 @@ def gen(req, cfg_scale, seed=42):
     return np.concatenate([c.audio for c in runtime.iter_audio_chunks(inputs, request_id=req["id"], seed=seed)])
 
 
-INSTR = t2s(os.environ.get("RB_VOICE") or "一位說話帶台灣口音的女性有聲書旁白，聲音溫暖清楚，語速平穩適中，像在錄製一本科技書的有聲書。")
-REF_TEXT = t2s("歡迎收聽這本書的有聲版本。接下來，我會用平穩清楚的語速，帶你一步一步讀完每一章。")
-REF = "/content/rb/out/breeze_ref.wav"
-if not os.path.exists(REF):
-    os.makedirs(os.path.dirname(REF), exist_ok=True)
-    sf.write(REF, gen({"id": "ref", "text": REF_TEXT, "speaker": "S0", "instruction": INSTR}, cfg_scale=4.0),
-             runtime.sample_rate)
-    print("參考音已生成：", REF, flush=True)
+DEFAULT_VOICE = "一位說話帶台灣口音的女性有聲書旁白，聲音溫暖清楚，語速平穩適中，像在錄製一本科技書的有聲書。"
+if os.environ.get("RB_REF_AUDIO"):
+    REF = os.environ["RB_REF_AUDIO"]
+    REF_TEXT = t2s(open(os.environ["RB_REF_TEXT"], encoding="utf-8").read().strip())
+    LABEL = "自己的錄音"
+else:
+    LABEL = os.environ.get("RB_VOICE") or DEFAULT_VOICE
+    INSTR = t2s(LABEL)
+    REF_TEXT = t2s("歡迎收聽這本書的有聲版本。接下來，我會用平穩清楚的語速，帶你一步一步讀完每一章。")
+    REF = f"/content/rb/ref/design_{hashlib.sha1(INSTR.encode('utf-8')).hexdigest()[:8]}.wav"
+    if not os.path.exists(REF):
+        os.makedirs(os.path.dirname(REF), exist_ok=True)
+        sf.write(REF, gen({"id": "ref", "text": REF_TEXT, "speaker": "S0", "instruction": INSTR}, cfg_scale=4.0),
+                 runtime.sample_rate)
+        print("參考音已生成：", REF, flush=True)
 
 
 def synth(text):
@@ -52,4 +64,4 @@ def synth(text):
     return gen(req, cfg_scale=1.0), runtime.sample_rate
 
 
-run_job(synth, engine="breeze", voice=INSTR, maxlen=80, t2s=True)
+run_job(synth, engine="breeze", voice=LABEL, maxlen=80, t2s=True)

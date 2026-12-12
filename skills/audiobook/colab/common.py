@@ -2,11 +2,11 @@
 
 環境變數：
   RB_JOBS     要做的工作名（逗號分隔；對應 /content/rb/job/<名>.txt）
-  RB_OUT      輸出資料夾（預設 /content/rb/out/<引擎>）
-  RB_VOICE    語者（各引擎自己解讀）
+  RB_OUT      輸出資料夾（每個聲音一個，narrate.py colab 會設好）
   RB_BITRATE  mp3 位元率（預設 96k）
-每段先存 <段>.wav（續跑時直接讀回、不重合成），再轉 <段>.mp3；整章另串一個 <章>.mp3。
+每段先存 <段>.<內容雜湊>.wav：續跑時內容沒變就直接讀回，改過稿就重合成。再轉 <段>.mp3，整章另串一個 <章>.mp3。
 """
+import hashlib
 import json
 import os
 import re
@@ -17,13 +17,9 @@ ROOT = "/content/rb"
 HEAD = re.compile(r"^【(.+)】$")
 
 
-def speak_title(t):
-    t = t.strip().replace("　", "，")
-    return t if t.endswith(("。", "？", "！")) else t + "。"
-
-
 def read_segments(path):
-    """口語稿 → (章名, [{id, title, paras}])。【標題】開新段；只有標題沒內文的段併進下一段。"""
+    """口語稿 → (章名, [{id, title, paras}])。規則跟 narrate.py read_segments、frontend/app.js renderAudio 一致：
+    【標題】開新段，只用來分段、不唸；只有標題沒內文的段併進下一段，結尾的併進最後一段。"""
     name = os.path.splitext(os.path.basename(path))[0]
     raw, cur = [], None
     for line in open(path, encoding="utf-8").read().splitlines():
@@ -48,12 +44,9 @@ def read_segments(path):
         carry = []
         segs.append({"titles": titles, "lines": sg["lines"]})
     if carry and segs:
-        segs[-1]["lines"] += [speak_title(t) for t in carry]
-    out = []
-    for k, sg in enumerate(segs):
-        out.append({"id": f"{name}-{k:02d}", "title": " / ".join(sg["titles"]),
-                    "paras": [speak_title(t) for t in sg["titles"]] + sg["lines"]})
-    return name, out
+        segs[-1]["titles"] += carry
+    return name, [{"id": f"{name}-{k:02d}", "title": " / ".join(sg["titles"]), "paras": sg["lines"]}
+                  for k, sg in enumerate(segs)]
 
 
 def tts_text(s):
@@ -117,7 +110,8 @@ def run_job(synth, engine, voice="", maxlen=80, t2s=False):
         full, sr0, t_audio, t_synth = [], None, 0.0, 0.0
         manifest = {"engine": engine, "voice": voice, "segments": []}
         for sg in segs:
-            wavp = os.path.join(odir, sg["id"] + ".wav")
+            key = hashlib.sha1("\n".join(sg["paras"]).encode("utf-8")).hexdigest()[:8]
+            wavp = os.path.join(odir, f"{sg['id']}.{key}.wav")
             if os.path.exists(wavp):
                 wav, sr = sf.read(wavp, dtype="float32")
             else:
