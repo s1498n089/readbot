@@ -6,7 +6,5 @@
     "name": "Allen Chen"
   },
   "license": "MIT",
-  "category": "productivity",
-  "tags": ["reading", "translation", "audiobook", "study"],
   "skills": "./skills"
 }

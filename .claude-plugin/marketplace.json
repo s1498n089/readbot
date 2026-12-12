@@ -11,7 +11,14 @@
     {
       "name": "readbot",
       "description": "把 Claude Code 變成讀書機器人：把書數位化（可選翻譯繁中）、陪讀問答、做成有聲書。",
-      "source": "./"
+      "source": "./",
+      "category": "productivity",
+      "tags": [
+        "reading",
+        "translation",
+        "audiobook",
+        "study"
+      ]
     }
   ]
 }

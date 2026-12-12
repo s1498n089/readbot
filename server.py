@@ -29,6 +29,8 @@ try:
 except Exception:
     pass
 
+from urllib.parse import quote
+
 from flask import Flask, jsonify, request, send_file
 
 ROOT = os.path.dirname(os.path.abspath(__file__))  # 前端靜態檔（index.html / frontend/）位置
@@ -37,7 +39,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))  # 前端靜態檔（index.htm
 BOOK_DIR = os.environ.get("BOOK_DIR") or os.path.join(os.getcwd(), "book")
 
 # 繞過 Jinja：template_folder=None。index.html 以原始檔案透過 send_file 提供（UTF-8）。
-app = Flask(__name__, static_folder=ROOT, static_url_path="", template_folder=None)
+# 靜態檔只開放 frontend/：別改回整個 ROOT——在 repo 內開發時 ROOT 底下有 book/、.claude/、
+# .browser/（Chrome 登入資料），serve 又預設綁 0.0.0.0，整個區網都讀得到。
+app = Flask(__name__, static_folder=os.path.join(ROOT, "frontend"), static_url_path="/frontend", template_folder=None)
 # 註：不需要 CORS — 前端由本 server 同源服務。
 
 
@@ -56,9 +60,9 @@ def _book_path(book_id):
 
 
 def _natkey(name):
-    """讓 ch10 排在 ch2 後面：抓名字裡的數字當主鍵。"""
+    """章資料夾排序：有數字的照數字（ch0、ch1…ch10、refs-11…），沒數字的（apxA、appendix…）排在最後。"""
     m = re.search(r"\d+", name)
-    return (int(m.group()) if m else 0, name)
+    return (0, int(m.group()), name) if m else (1, 0, name)
 
 
 def _scan_output(book_id):
@@ -104,7 +108,7 @@ _PROGRESS_TEMPLATE = """# {name} — 處理進度
 
 def _read_config(book_id):
     """讀 <book>/config.json；缺檔/壞檔回預設，補齊缺欄、非法值正規化回預設。
-    只保留 DEFAULT_CONFIG 的欄位——其他欄位讀時略過，PUT 寫回時會從檔案消失（要加新欄位就加進 DEFAULT_CONFIG）。"""
+    只回 DEFAULT_CONFIG 的欄位（要加新欄位就加進 DEFAULT_CONFIG）；其他欄位讀時略過，PUT 寫回時原樣保留。"""
     cfg = dict(DEFAULT_CONFIG)
     p = os.path.join(_book_path(book_id), "config.json")
     if os.path.isfile(p):
@@ -123,6 +127,16 @@ def _read_config(book_id):
     if not (cfg.get("cover") is None or isinstance(cfg.get("cover"), str)):
         cfg["cover"] = None
     return cfg
+
+
+def _raw_config(book_id):
+    """config.json 原始內容（含表外欄位）；缺檔／壞檔回 {}。給 PUT 保留表外欄位用。"""
+    try:
+        with open(os.path.join(_book_path(book_id), "config.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
 
 
 def _write_config(book_id, cfg):
@@ -172,13 +186,13 @@ def api_books():
             cfg = _read_config(name)
             cover = None
             if cfg.get("cover") and os.path.isfile(os.path.join(out, cfg["cover"])):
-                cover = f"/api/books/{name}/output/{cfg['cover']}"
+                cover = f"/api/books/{quote(name, safe='')}/output/{quote(cfg['cover'])}"
             books.append({
                 "id": name,
                 "title": cfg.get("title") or name,
                 "author": cfg.get("author") or "",
                 "cover": cover,
-                "has_output": os.path.isdir(out) and bool(os.listdir(out)),
+                "has_output": bool(_scan_output(name)),  # 有本文或有聲書才算；只有 cover.png 不算
             })
     return jsonify({"books": books})
 
@@ -189,7 +203,10 @@ def api_book(book_id):
     if _safe_name(book_id) is None or not os.path.isdir(_book_path(book_id)):
         return jsonify({"error": "找不到該書"}), 404
     if request.method == "DELETE":
-        rp = os.path.realpath(_book_path(book_id))
+        p = _book_path(book_id)
+        if os.path.islink(p) or getattr(os.path, "isjunction", lambda _: False)(p):
+            return jsonify({"error": "這本書是連結（symlink／junction），不從看板刪"}), 400
+        rp = os.path.realpath(p)
         root = os.path.realpath(BOOK_DIR)
         if rp == root or not rp.startswith(root + os.sep):  # 多一層保險：必須在書庫底下
             return jsonify({"error": "路徑不合法"}), 400
@@ -213,7 +230,7 @@ def api_config(book_id):
         body = request.get_json(silent=True) or {}
         if body.get("task") in VALID_TASK:
             cfg["task"] = body["task"]
-        _write_config(book_id, cfg)
+        _write_config(book_id, {**_raw_config(book_id), **cfg})  # 表外欄位原樣保留
     return jsonify(cfg)
 
 
@@ -297,7 +314,7 @@ if __name__ == "__main__":
     ap.add_argument("--reload", action="store_true", help="開發用：改 server.py 存檔就自動重啟（仍 debug=False）")
     ap.add_argument("--host", default="127.0.0.1",
                     help="綁定位址，預設 127.0.0.1（只本機）。設 0.0.0.0 可讓同區網／手機連——"
-                         "⚠️ 會把整個 plugin 目錄與無認證的管理端點（建／改／刪書）暴露給同區網，只在信任的網路用")
+                         "⚠️ 同區網的裝置都能開看板、讀書庫，也能用無認證的管理端點（建／改／刪書），只在信任的網路用")
     args = ap.parse_args()
     if args.book_dir:
         BOOK_DIR = args.book_dir

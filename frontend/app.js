@@ -86,7 +86,8 @@ function renderIpynb(text, base) {
 }
 
 // 口語稿（audio/ch<n>/ch<n>.txt，audiobook skill 產）→ HTML：【標題】當段落標題、有音檔的段附播放器。
-// 段號規則跟 skills/audiobook/colab/common.py 一致：每個【標題】開一段、只有標題沒內文的段併進下一段 → <ch>-NN.mp3。
+// 段號規則跟 skills/audiobook/colab/common.py 一致：每個【標題】開一段、只有標題沒內文的段併進下一段 → <ch>-NN.mp3；
+// 結尾只有標題沒內文的，接在最後一段後面顯示。
 function renderAudio(text, base, ch, files) {
   const have = new Set(files || []);
   const raw = [];
@@ -107,6 +108,7 @@ function renderAudio(text, base, ch, files) {
     carry = [];
     segs.push({ titles, lines: sg.lines });
   }
+  const tail = carry;   // 結尾只有標題、沒內文的
   const player = (f) => (have.has(f)
     ? `<audio controls preload="none" style="width:100%" src="${base}${encodeURIComponent(f)}"></audio>` : '');
   let html = have.has(ch + '.mp3') ? `<p class="ds-muted">整章連續播放</p>${player(ch + '.mp3')}` : '';
@@ -115,6 +117,7 @@ function renderAudio(text, base, ch, files) {
     html += player(`${ch}-${String(k).padStart(2, '0')}.mp3`);
     sg.lines.forEach((l) => { html += `<p>${escapeHtml(l)}</p>`; });
   });
+  tail.forEach((t) => { html += `<h2>${escapeHtml(t)}</h2>`; });
   return html || '<p class="ds-muted">（空的口語稿）</p>';
 }
 
@@ -191,6 +194,7 @@ createApp({
     onChapterChange(c) { if (c) this.openDoc(c); else this._resetDoc(); },   // 下拉選章節
 
     async openDoc(c) {
+      const req = (this._docReq = (this._docReq || 0) + 1);   // 只認最新一次請求
       this.ch = c;
       this.docLoading = true;
       this.docHtml = '';
@@ -205,7 +209,7 @@ createApp({
           fetch('/api/books/' + id + '/figs?' + q.toString()).then((x) => (x.ok ? x.json() : { translated: [] })).catch(() => ({ translated: [] })),
           fetch('/api/books/' + id + '/doc?' + q.toString()),
         ]);
-        if (this.ch !== c) return;  // 過期
+        if (req !== this._docReq) return;  // 過期（之後又開了別的書／語言／格式／章）
         this.transFigs = figData.translated || [];
         if (!r.ok) { this.docHtml = '<p class="ds-muted">（讀取失敗：' + r.status + '）</p>'; return; }
         const text = await r.text();
@@ -214,7 +218,7 @@ createApp({
         console.error('openDoc', e);
         this.docHtml = '<p class="ds-muted">（讀取失敗）</p>';
       } finally {
-        if (this.ch === c) this.docLoading = false;
+        if (req === this._docReq) this.docLoading = false;
       }
     },
 
@@ -247,15 +251,17 @@ createApp({
     // ----- 每本書設定（task 任務）→ PUT 寫進 config.json -----
     async setConfig(key, val) {
       if (!this.book || !this.book.config || this.book.config[key] === val) return;
-      this.book.config[key] = val;  // 樂觀更新
+      const book = this.book, id = this.selectedId;   // 回應回來時可能已切到別本書
+      book.config[key] = val;  // 樂觀更新
       try {
-        const r = await fetch('/api/books/' + encodeURIComponent(this.selectedId) + '/config', {
+        const r = await fetch('/api/books/' + encodeURIComponent(id) + '/config', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ [key]: val }),
         });
         if (r.ok) {
-          this.book.config = await r.json();
+          book.config = await r.json();
+          if (this.book !== book) return;
           this.configSaved = true;
           setTimeout(() => { this.configSaved = false; }, 1500);
         }
@@ -364,6 +370,6 @@ createApp({
     },
 
     _resetView() { this.lang = ''; this.fmt = ''; this._resetDoc(); },
-    _resetDoc() { this.ch = ''; this.docHtml = ''; },
+    _resetDoc() { this.ch = ''; this.docHtml = ''; this.docLoading = false; this._docReq = (this._docReq || 0) + 1; },   // 序號 +1：還在路上的舊請求作廢
   },
 }).mount('#app');
