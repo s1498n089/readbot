@@ -134,4 +134,4 @@
 
 > 本 plugin 由 **Claude 臨場寫 CDP 腳本**（Node 22+ 內建 WebSocket）驅動這台 Chrome，腳本放 `.browser/tmp/`（不進版控）。
 > 用在兩個地方：`audiobook` 操作 Colab 跑 TTS 推論；`digitize-book` 打開看板做渲染驗收。
-> 環境準備：Node 見 `skills/setup/SKILL.md` 第 3c 步；複製啟動腳本、啟動 Chrome、登入見第 6 步。
+> 環境準備：Node 見 `skills/setup/SKILL.md` 第 3 步；複製啟動腳本、啟動 Chrome、登入見第 5 步。
