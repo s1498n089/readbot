@@ -231,18 +231,21 @@ def cmd_colab(a):
             sys.exit("--ref-audio 和 --ref-text 要一起給")
         data = open(a.ref_audio, "rb").read()
         if len(data) > MAX_REF_BYTES:
-            sys.exit(f"錄音 {len(data) / 1e6:.1f} MB 太大：錄短一點（10～20 秒）或存成單聲道")
+            sys.exit(f"錄音 {len(data) / 1e6:.1f} MB 太大：錄短一點（10～20 秒），或用手機錄音 App 的 m4a")
         ref_text = open(a.ref_text, encoding="utf-8").read() if os.path.isfile(a.ref_text) else a.ref_text
         tag = f"ref-{short_hash(data)}"
-        wav = f"/content/rb/ref/{tag}{os.path.splitext(a.ref_audio)[1].lower() or '.wav'}"
+        src = f"/content/rb/ref/{tag}_src{os.path.splitext(a.ref_audio)[1].lower() or '.wav'}"
+        wav = f"/content/rb/ref/{tag}.wav"
         b64 = base64.b64encode(data).decode("ascii")
         ref_cell = "\n".join(
-            ["# 使用者自己的錄音（參考音）＋逐字稿", "import base64, os", "os.makedirs('/content/rb/ref', exist_ok=True)", "B64 = ("]
+            ["# 參考音（錄音）＋逐字稿：原檔照存，再用 ffmpeg 轉成單聲道 24 kHz WAV（手機錄的 m4a 也能用）",
+             "import base64, os, subprocess", "os.makedirs('/content/rb/ref', exist_ok=True)", "B64 = ("]
             + [f"    '{b64[i:i + 1000]}'" for i in range(0, len(b64), 1000)]
-            + [")", f"open({wav!r}, 'wb').write(base64.b64decode(B64))",
+            + [")", f"open({src!r}, 'wb').write(base64.b64decode(B64))",
+               f"subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', {src!r}, '-ac', '1', '-ar', '24000', {wav!r}], check=True)",
                f"open('/content/rb/ref/{tag}.txt', 'w', encoding='utf-8').write({ref_text.strip()!r})",
                f"print('參考音', {wav!r}, os.path.getsize({wav!r}), 'bytes')"])
-        voices.append((tag, {"RB_REF_AUDIO": wav, "RB_REF_TEXT": f"/content/rb/ref/{tag}.txt"}, "自己的錄音"))
+        voices.append((tag, {"RB_REF_AUDIO": wav, "RB_REF_TEXT": f"/content/rb/ref/{tag}.txt"}, "錄音（參考音）"))
     if not voices:
         voices.append(("default", {}, "預設聲音"))
 
@@ -308,7 +311,7 @@ def main():
     p.add_argument("out")
     p.add_argument("--job", action="append", required=True, help="<章>=<口語稿.txt>（可多個；章名要等於章資料夾名）")
     p.add_argument("--voice", action="append", help="中文聲音描述（可多個，每個各跑一格）")
-    p.add_argument("--ref-audio", help="自己的錄音（10～20 秒、乾淨）")
+    p.add_argument("--ref-audio", help="參考音錄音（10～20 秒、乾淨；m4a、wav 都可以）")
     p.add_argument("--ref-text", help="錄音的逐字稿（文字，或 .txt 檔路徑）")
     p.add_argument("--gpu", default="L4")
     p.add_argument("--bitrate", default="96k")

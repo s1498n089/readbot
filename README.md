@@ -74,7 +74,7 @@ book/<書>/
 
 ### 個人風格檔（專案根）
 
-放在**專案根**、因人而異、不進版控（readbot repo 已 gitignore；裝成 plugin 用時，請在你自己專案的 `.gitignore` 加上這兩個檔和 `book/`、`tmp/`、`.browser/`）：
+放在**專案根**、因人而異、不進版控（readbot repo 已 gitignore；裝成 plugin 用時，請在你自己專案的 `.gitignore` 加上這兩個檔和 `book/`、`tmp/`、`.browser/`、`voices/`）：
 
 - `tutorial-style.md` —— 你要的**陪讀助教風格**（`tutor` 陪讀前先讀、照它教）。
 - `narration-style.md` —— 你要的**有聲書口述風格**（例：照書唸，或像老師說書），`audiobook` 寫口語稿前先讀。

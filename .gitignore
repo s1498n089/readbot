@@ -28,9 +28,12 @@ book/
 tmp/
 
 # 使用者個人化的風格檔（因人而異、不隨 plugin 散布）：
-#   tutorial-style.md＝陪讀教法（tutor 讀）；narration-style.md＝有聲書的引擎／語者／發音修正（audiobook 讀）
+#   tutorial-style.md＝陪讀助教風格（tutor 讀）、narration-style.md＝有聲書口述風格（audiobook 讀）
 tutorial-style.md
 narration-style.md
+
+# 有聲書的參考音錄音＋逐字稿（真人的聲音，絕不進版控）
+voices/
 
 # OS / editor
 .DS_Store

@@ -1,6 +1,6 @@
 """Breeze TTS 2（BreezeBlue，3B；權重與自己跑出來的音檔限研究／非商用）。
 聲音（narrate.py colab 會設好環境變數）：
-  RB_REF_AUDIO＋RB_REF_TEXT  使用者自己的錄音＋逐字稿檔 → 直接複製這個聲音
+  RB_REF_AUDIO＋RB_REF_TEXT  參考音錄音＋逐字稿檔 → 直接複製這個聲音
   RB_VOICE                   中文聲音描述 → 先用 voice design 生一段參考音，整章都複製它（音色才一致）
   都沒給                      用預設描述
 參考音依聲音分開存在 /content/rb/ref/，不同聲音不共用。
@@ -28,6 +28,7 @@ t2s = OpenCC("t2s").convert
 ckpt = snapshot_download("BreezeBlue/Breeze-TTS-2", local_dir="/content/rb/models/breeze-tts-2")
 tokenizer, model, audio_tokenizer = load_runtime(Path(ckpt), device=resolve_device(), attn_implementation="eager")
 update_generation_config_for_breeze(model)
+# 品質優先：不開官方的快速模式（fast_all），走保守的計算路徑
 cfg = FastStreamingConfig(max_new_tokens=1500, max_seq_len=2048, fast_all=None, fast_text_encoder=False,
                           fast_backbone_prefill=False, fast_backbone_decode=False, fast_depth_decoder=False,
                           fast_codec=False, repetition_penalty=1.1)
@@ -46,7 +47,7 @@ DEFAULT_VOICE = "一位說話帶台灣口音的女性有聲書旁白，聲音溫
 if os.environ.get("RB_REF_AUDIO"):
     REF = os.environ["RB_REF_AUDIO"]
     REF_TEXT = t2s(open(os.environ["RB_REF_TEXT"], encoding="utf-8").read().strip())
-    LABEL = "自己的錄音"
+    LABEL = "錄音（參考音）"
 else:
     LABEL = os.environ.get("RB_VOICE") or DEFAULT_VOICE
     INSTR = t2s(LABEL)
