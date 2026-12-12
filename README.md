@@ -24,7 +24,7 @@
 3. **放書進 `book/<書名>/src/`**（一個 PDF，或逐頁照片 `src/*.jpg`）。
 4. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。做完重新整理看板就看得到。
 5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答你對章節的問題。
-6. **`/readbot:audiobook`** —— 做成有聲書：先產口語稿（照書唸，圖／程式碼／數學式改口述），再用 Colab 的 GPU 跑開源 TTS 出 mp3（要你的 Google 帳號登入 Colab）。
+6. **`/readbot:audiobook`** —— 做成有聲書：先寫口語稿（照你的口述風格，例：像老師說書），再用 Colab 的 GPU 跑 Breeze TTS 2 出 mp3（要你的 Google 帳號登入 Colab）。
 
 ## 為什麼要 CDP
 
@@ -41,12 +41,12 @@
 | `.claude-plugin/` | `plugin.json` + `marketplace.json`（repo 自己當 marketplace，`source: "./"`） |
 | `skills/digitize-book` | **核心**：把 `book/<書>/src` 數位化／翻成 `output/` 的 ipynb ＋ 插圖 |
 | `skills/tutor` | 陪讀：回答使用者的章節問題（不改本文） |
-| `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 推論（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
+| `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 上跑 Breeze TTS 2（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
 | `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書、渲染驗收） |
 | `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）看板：檢視產物＋建書／改任務／刪書；設計系統 `theme.css` |
 | `templates/` | CDP 啟動腳本範本（setup 複製到使用者專案的 `.browser/`） |
-| `docs/` | plugin 製作筆記、CDP 入門、`ModernDarkDesignPrompt.xml`（看板 UI 風格的 prompt；改 UI 時參考，實際樣式以 `frontend/theme.css` 為準） |
+| `docs/` | plugin 製作筆記、CDP 入門、有聲書 TTS 選型紀錄、`ModernDarkDesignPrompt.xml`（看板 UI 風格的 prompt；改 UI 時參考，實際樣式以 `frontend/theme.css` 為準） |
 
 ## 資料模型
 
@@ -76,10 +76,10 @@ book/<書>/
 
 放在**專案根**、因人而異、不進版控（readbot repo 已 gitignore；裝成 plugin 用時，請在你自己專案的 `.gitignore` 加上這兩個檔和 `book/`、`tmp/`、`.browser/`）：
 
-- `tutorial-style.md` —— 你要的**陪讀教法**（`tutor` 陪讀前先讀、照它教）。
-- `narration-style.md` —— 你要的**有聲書聲音**（引擎、語者、發音修正清單；`audiobook` 先讀）。
+- `tutorial-style.md` —— 你要的**陪讀助教風格**（`tutor` 陪讀前先讀、照它教）。
+- `narration-style.md` —— 你要的**有聲書口述風格**（例：照書唸，或像老師說書），`audiobook` 寫口語稿前先讀。
 
-**沒有時 skill 會先問你**「想怎麼被陪讀／有聲書要什麼聲音」，再照你說的做（可順手幫你存成該檔，之後不必再問）。
+**沒有時 skill 會先問你**「想怎麼被陪讀／有聲書要用什麼口述風格」，再照你說的做（可順手幫你存成該檔，之後不必再問）。
 
 ## 開發者：直接在 repo 跑
 
@@ -107,7 +107,7 @@ uv run --project <readbot 根> python <readbot 根>/server.py --book-dir <書庫
 | `--book-dir` | 書庫目錄（其下一本書一個資料夾） | `<cwd>/book`；也可用 `BOOK_DIR` 環境變數 |
 | `--port` | 服務 port | `5050`；也可用 `PORT` 環境變數（預設避開 macOS AirPlay 佔用的 5000） |
 | `--reload` | 開發用：改 `server.py` 存檔就自動重啟 | 關閉 |
-| `--host` | 綁定位址 | `127.0.0.1`（只本機）。設 `0.0.0.0` 讓同區網／手機連（`/readbot:serve` 預設就這樣開）——⚠️ 會把整個 plugin 目錄與無認證的管理端點暴露給區網，只在信任的網路用 |
+| `--host` | 綁定位址 | `127.0.0.1`（只本機）。設 `0.0.0.0` 讓同區網／手機連（`/readbot:serve` 預設就這樣開）——⚠️ 同區網的裝置都能開看板、讀書庫，也能用無認證的管理端點（建／改／刪書），只在信任的網路用 |
 
 （平常用 `/readbot:serve` 開看板即可，這段是要手動跑或除錯時用。）
 
