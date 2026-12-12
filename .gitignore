@@ -31,9 +31,11 @@ book/
 tmp/
 
 # 使用者個人化的風格檔（因人而異、不隨 plugin 散布）：
-#   note-style.md＝筆記口味（tutor／digitize-book 寫筆記前讀）；tutorial-style.md＝陪讀教法（tutor 陪讀前讀）
+#   note-style.md＝筆記口味（tutor／digitize-book 寫筆記前讀）；tutorial-style.md＝陪讀教法（tutor 陪讀前讀）；
+#   narration-style.md＝有聲書的聲音／引擎／語速（audiobook 讀）
 note-style.md
 tutorial-style.md
+narration-style.md
 
 # OS / editor
 .DS_Store

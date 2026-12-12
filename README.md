@@ -21,6 +21,7 @@
 3. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。
 4. **`/readbot:serve`** —— 開看板（http://localhost:5050），選書看 `output/`（本文／筆記兩檢視）。
 5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答問題、把學到的重點補進該章筆記。
+6. **`/readbot:audiobook`** —— 做成有聲書：先產口語稿（照書唸，圖／程式碼／數學式改口述），再用 Colab 的 GPU 跑開源 TTS 出 mp3（要你的 Google 帳號登入 Colab）。
 
 ## 為什麼要 CDP
 
@@ -37,6 +38,7 @@
 | `.claude-plugin/` | `plugin.json` + `marketplace.json`（repo 自己當 marketplace，`source: "./"`） |
 | `skills/digitize-book` | **核心**：把 `book/<書>/src` 數位化／翻成 `output/` 的 ipynb ＋ 章節筆記 ＋ 插圖 |
 | `skills/tutor` | 陪讀：回答使用者的章節問題、把學到的重點增補進該章筆記（只增補、不改本文） |
+| `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 推論（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
 | `skills/setup` | 裝環境：uv ＋ Node ＋ **CDP 瀏覽器**（ChatGPT 截圖用） |
 | `.mcp.json` | 內建 Playwright MCP（CDP 接管 9222 的 Chrome），隨安裝自動註冊 |
@@ -54,6 +56,7 @@ book/<書>/
   output/zh_tw/ipynb/ch3/ch3.ipynb       本文（翻譯或數位化）
   output/zh_tw/ipynb/ch3/images/         插圖：figX-Y.png 原裁切；翻譯時另有 figX-Y.zh_tw.png 譯圖（看板可切原圖／譯圖）
   output/zh_tw/ipynb/note/ch3/ch3.ipynb  每小節一個重點的筆記
+  output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3-NN.mp3 每段、ch3.mp3 整章（看板的 audio 格式可邊看邊聽）
 ```
 語言層（`zh_tw`）日後可加 `en/`、`ja/`。產物格式目前一律 `ipynb`。
 
@@ -76,6 +79,7 @@ book/<書>/
 
 - `note-style.md` —— 你要的**筆記口味與結構**（`digitize-book`／`tutor` 寫筆記前先讀、照它寫）。
 - `tutorial-style.md` —— 你要的**陪讀教法**（`tutor` 陪讀前先讀、照它教）。
+- `narration-style.md` —— 你要的**有聲書聲音**（引擎、語者、語速、發音修正清單；`audiobook` 先讀）。
 
 **沒有時 skill 會先問你**「要怎麼整理重點／怎麼被陪讀」，再照你說的做（可順手幫你存成該檔，之後不必再問）。
 

@@ -84,6 +84,39 @@ function renderIpynb(text, base) {
   }).join('');
 }
 
+// 口語稿（audio/ch<n>/ch<n>.txt，audiobook skill 產）→ HTML：【標題】當段落標題、有音檔的段附播放器。
+// 段號規則跟 skills/audiobook/colab/common.py 一致：每個【標題】開一段、只有標題沒內文的段併進下一段 → <ch>-NN.mp3。
+function renderAudio(text, base, ch, files) {
+  const have = new Set(files || []);
+  const raw = [];
+  let cur = null;
+  for (const line of text.split('\n')) {
+    const s = line.trim();
+    if (!s) continue;
+    const m = s.match(/^【(.+)】$/);
+    if (m) { cur = { title: m[1], lines: [] }; raw.push(cur); continue; }
+    if (!cur) { cur = { title: '', lines: [] }; raw.push(cur); }
+    cur.lines.push(s);
+  }
+  const segs = [];
+  let carry = [];
+  for (const sg of raw) {
+    const titles = carry.concat(sg.title ? [sg.title] : []);
+    if (!sg.lines.length) { carry = titles; continue; }
+    carry = [];
+    segs.push({ titles, lines: sg.lines });
+  }
+  const player = (f) => (have.has(f)
+    ? `<audio controls preload="none" style="width:100%" src="${base}${encodeURIComponent(f)}"></audio>` : '');
+  let html = have.has(ch + '.mp3') ? `<p class="ds-muted">整章連續播放</p>${player(ch + '.mp3')}` : '';
+  segs.forEach((sg, k) => {
+    sg.titles.forEach((t) => { html += `<h2>${escapeHtml(t)}</h2>`; });
+    html += player(`${ch}-${String(k).padStart(2, '0')}.mp3`);
+    sg.lines.forEach((l) => { html += `<p>${escapeHtml(l)}</p>`; });
+  });
+  return html || '<p class="ds-muted">（空的口語稿）</p>';
+}
+
 createApp({
   data() {
     return {
@@ -143,7 +176,7 @@ createApp({
         this.book = data;
         // 預設展開：第一個語言 → 第一個格式 → 本文
         this.lang = this.langs[0] || '';
-        this.fmt = this.fmts[0] || '';
+        this.fmt = this.defaultFmt();
       } catch (e) {
         console.error('selectBook', e);
       } finally {
@@ -152,7 +185,8 @@ createApp({
     },
 
     pickBook(id) { this.libraryOpen = false; this.selectBook(id); },   // 從書庫卡片選書 → 關 modal
-    pickLang(l) { this.lang = l; this.fmt = this.fmts[0] || ''; this._resetDoc(); },
+    defaultFmt() { return this.fmts.includes('ipynb') ? 'ipynb' : (this.fmts[0] || ''); },   // audio 排序在前，但預設仍看本文
+    pickLang(l) { this.lang = l; this.fmt = this.defaultFmt(); this._resetDoc(); },
     pickFmt(f) { this.fmt = f; this._resetDoc(); },
     pickKind(k) { this.kind = k; this._resetDoc(); },
     onChapterChange(c) { if (c) this.openDoc(c); else this._resetDoc(); },   // 下拉選章節
@@ -176,7 +210,8 @@ createApp({
         this.transFigs = figData.translated || [];
         if (!r.ok) { this.docHtml = '<p class="ds-muted">（讀取失敗：' + r.status + '）</p>'; return; }
         const text = await r.text();
-        this.docHtml = this.fmt === 'ipynb' ? renderIpynb(text, base) : renderMd(text, base);
+        this.docHtml = this.fmt === 'ipynb' ? renderIpynb(text, base)
+          : this.fmt === 'audio' ? renderAudio(text, base, c, figData.audio) : renderMd(text, base);
       } catch (e) {
         console.error('openDoc', e);
         this.docHtml = '<p class="ds-muted">（讀取失敗）</p>';

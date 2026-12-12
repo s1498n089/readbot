@@ -236,6 +236,9 @@ def api_config(book_id):
     return jsonify(cfg)
 
 
+DOC_EXT = {"ipynb": "ipynb", "md": "md", "audio": "txt"}  # 格式資料夾 → 該章文件副檔名（audio＝口語稿）
+
+
 def _resolve_under_output(book_id, *parts):
     """把 parts 接到該書 output/ 下，逐段擋穿越＋用 realpath 守門。
     **全專案唯一做路徑穿越比對的地方**——三個讀檔端點都走它，免得守門邏輯散落、補強漏一處。
@@ -254,33 +257,40 @@ def _resolve_under_output(book_id, *parts):
 
 @app.route("/api/books/<book_id>/doc")
 def api_doc(book_id):
-    """取單一產物檔內容。query：lang、fmt(md|ipynb)、ch、kind(text|note)。"""
+    """取單一產物檔內容。query：lang、fmt(md|ipynb|audio)、ch、kind(text|note)。audio＝audiobook skill 的口語稿 <ch>.txt。"""
     if _safe_name(book_id) is None:
         return jsonify({"error": "找不到該書"}), 404
     lang, fmt, ch = request.args.get("lang", ""), request.args.get("fmt", ""), request.args.get("ch", "")
     kind = request.args.get("kind", "text")
-    if fmt not in ("md", "ipynb"):
-        return jsonify({"error": "格式只支援 md / ipynb"}), 400
-    ext = "ipynb" if fmt == "ipynb" else "md"
+    if fmt not in DOC_EXT:
+        return jsonify({"error": "格式只支援 md / ipynb / audio"}), 400
+    ext = DOC_EXT[fmt]
     parts = [lang, fmt] + (["note", ch] if kind == "note" else [ch]) + [ch + "." + ext]
     rp, err = _resolve_under_output(book_id, *parts)
     if err:
         return err
     if not os.path.isfile(rp):
         return jsonify({"error": "找不到該檔"}), 404
-    mime = "application/json; charset=utf-8" if ext == "ipynb" else "text/markdown; charset=utf-8"
+    mime = {"ipynb": "application/json", "md": "text/markdown", "txt": "text/plain"}[ext] + "; charset=utf-8"
     return send_file(rp, mimetype=mime)
 
 
 @app.route("/api/books/<book_id>/figs")
 def api_figs(book_id):
-    """列某章 images/ 底下有哪些譯圖（figX-Y.<語言碼>.png，語言碼＝這個 lang）。看板靠它決定哪張圖要加「譯圖／原圖」對照切換，免逐張探測 404。query 同 doc：lang、fmt、ch、kind。"""
+    """列某章 images/ 底下有哪些譯圖（figX-Y.<語言碼>.png，語言碼＝這個 lang）。看板靠它決定哪張圖要加「譯圖／原圖」對照切換，免逐張探測 404。query 同 doc：lang、fmt、ch、kind。
+    fmt=audio 時改列該章資料夾裡的 mp3（{"translated": [], "audio": [...]}），看板靠它決定哪幾段掛播放器。"""
     if _safe_name(book_id) is None:
         return jsonify({"error": "找不到該書"}), 404
     lang, fmt, ch = request.args.get("lang", ""), request.args.get("fmt", ""), request.args.get("ch", "")
     kind = request.args.get("kind", "text")
+    if fmt == "audio":
+        rp, err = _resolve_under_output(book_id, lang, fmt, ch)
+        if err:
+            return err
+        mp3 = sorted(f for f in os.listdir(rp) if f.lower().endswith(".mp3")) if os.path.isdir(rp) else []
+        return jsonify({"translated": [], "audio": mp3})
     if fmt not in ("md", "ipynb"):
-        return jsonify({"error": "格式只支援 md / ipynb"}), 400
+        return jsonify({"error": "格式只支援 md / ipynb / audio"}), 400
     parts = [lang, fmt] + (["note", ch] if kind == "note" else [ch]) + ["images"]
     rp, err = _resolve_under_output(book_id, *parts)
     if err:

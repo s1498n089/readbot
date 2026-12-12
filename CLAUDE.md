@@ -7,7 +7,7 @@
 
 組成：
 - plugin manifest（`.claude-plugin/`，repo 自己當 marketplace）。
-- 四個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題＋把學到的重點補進該章 note，只增補不改本文）、`serve`（開看板）、`setup`（裝 uv＋Node＋CDP 瀏覽器）。
+- 五個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題＋把學到的重點補進該章 note，只增補不改本文）、`audiobook`（有聲書：本文→口語稿 txt→Colab 上跑開源 TTS 出 mp3）、`serve`（開看板）、`setup`（裝 uv＋Node＋CDP 瀏覽器）。
 - **唯讀看板**：Flask（`server.py`）+ Vue 3 CDN（`index.html`／`frontend/`），掃 `book/` 當清單、顯示 `output/`（本文／筆記兩檢視）。
 - 內建 Playwright MCP（`.mcp.json`）——CDP 核心管道：digitize-book 用它接管 ChatGPT 做裁圖／生譯圖（見 `docs/cdp-基本觀念.md`）。
 
@@ -22,9 +22,10 @@ book/<書>/
   output/<語言>/ipynb/ch<n>/ch<n>.ipynb    本文（翻譯或數位化；語言預設 zh_tw）
   output/<語言>/ipynb/ch<n>/images/        插圖（被本文引用）：figX-Y.png 原裁切、figX-Y.<語言>.png 譯圖（task=translate 時每張都生；語言碼同 output 資料夾；看板自動加「譯圖/原圖」對照、預設原圖）
   output/<語言>/ipynb/note/ch<n>/ch<n>.ipynb   每小節一個重點的章節筆記
+  output/<語言>/audio/ch<n>/                 有聲書（audiobook skill）：ch<n>.txt 口語稿、ch<n>-NN.mp3 每段、ch<n>.mp3 整章
 ```
 - 過程檔（PDF 逐頁 PNG）→ `tmp/<書>/pages/`（gitignored）；產物只進 `book/<書>/output/`。
-- **個人風格檔**（專案根、gitignored）：`note-style.md`（筆記口味／結構，`digitize-book`／`tutor` 寫筆記前讀）、`tutorial-style.md`（陪讀教法，`tutor` 陪讀前讀）；**缺檔時 skill 先問使用者、不寫死預設**（見各 skill）。
+- **個人風格檔**（專案根、gitignored）：`note-style.md`（筆記口味／結構，`digitize-book`／`tutor` 寫筆記前讀）、`tutorial-style.md`（陪讀教法，`tutor` 陪讀前讀）、`narration-style.md`（有聲書的聲音／引擎／語速，`audiobook` 讀）；**缺檔時 skill 先問使用者、不寫死預設**（見各 skill）。
 
 ## 環境與指令（uv）
 
