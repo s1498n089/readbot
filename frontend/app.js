@@ -1,6 +1,6 @@
 /* ============================================================
    Readbot — 書籍看板（Vue 3）
-   列 book/ 底下的書、顯示選定書 output/ 的產物與筆記；可建書／改設定／刪書。
+   列 book/ 底下的書、顯示選定書 output/ 的產物；可建書／改設定／刪書。
    數位化／翻譯、重點整理等產物都在對話裡走 Claude skill（digitize-book）；
    看板只做管理寫入（建/改設定/刪）、不寫 output 產物、不打外部 API，只跟本地 server 往返。
    ============================================================ */
@@ -122,9 +122,9 @@ createApp({
     return {
       books: [],          // /api/books → [{ id, title, has_output }]
       selectedId: '',
-      book: null,         // /api/books/<id> → { id, title, output: {lang:{fmt:{chapters,notes}}} }
+      book: null,         // /api/books/<id> → { id, title, output: {lang:{fmt:{chapters}}} }
       loadingBook: false,
-      lang: '', fmt: '', kind: 'text', ch: '',   // 目前檢視的座標
+      lang: '', fmt: '', ch: '',   // 目前檢視的座標
       docHtml: '', docLoading: false,
       transFigs: [],      // 這章有譯圖的檔名（figX-Y.<語言碼>.png）；給 enhanceFigures 用
       tasks: [{ v: 'translate', label: '翻譯' }, { v: 'transcribe', label: '數位化' }],
@@ -146,7 +146,7 @@ createApp({
     chips() {
       const node = this.book && this.book.output && this.book.output[this.lang] && this.book.output[this.lang][this.fmt];
       if (!node) return [];
-      return (this.kind === 'note' ? node.notes : node.chapters) || [];
+      return node.chapters || [];
     },
   },
 
@@ -187,16 +187,15 @@ createApp({
     defaultFmt() { return this.fmts.includes('ipynb') ? 'ipynb' : (this.fmts[0] || ''); },   // audio 排序在前，但預設仍看本文
     pickLang(l) { this.lang = l; this.fmt = this.defaultFmt(); this._resetDoc(); },
     pickFmt(f) { this.fmt = f; this._resetDoc(); },
-    pickKind(k) { this.kind = k; this._resetDoc(); },
     onChapterChange(c) { if (c) this.openDoc(c); else this._resetDoc(); },   // 下拉選章節
 
     async openDoc(c) {
       this.ch = c;
       this.docLoading = true;
       this.docHtml = '';
-      const q = new URLSearchParams({ lang: this.lang, fmt: this.fmt, ch: c, kind: this.kind });
+      const q = new URLSearchParams({ lang: this.lang, fmt: this.fmt, ch: c });
       // 這份 doc 在 output/ 底下的目錄 → 用來把內文相對圖片路徑接成 server 端點
-      const dir = this.kind === 'note' ? `${this.lang}/${this.fmt}/note/${c}` : `${this.lang}/${this.fmt}/${c}`;
+      const dir = `${this.lang}/${this.fmt}/${c}`;
       const base = '/api/books/' + encodeURIComponent(this.selectedId) + '/output/' + dir + '/';
       const id = encodeURIComponent(this.selectedId);
       try {
@@ -364,7 +363,7 @@ createApp({
       setMode(false);                 // 預設顯示原裁切圖（忠實）；譯圖讓使用者自己點
     },
 
-    _resetView() { this.lang = ''; this.fmt = ''; this.kind = 'text'; this._resetDoc(); },
+    _resetView() { this.lang = ''; this.fmt = ''; this._resetDoc(); },
     _resetDoc() { this.ch = ''; this.docHtml = ''; },
   },
 }).mount('#app');

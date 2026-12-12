@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套件管理器（macOS Homebrew / Windows Scoop）裝 uv 與 Node（nvm，Node 24 LTS）→ uv sync → 裝 Codex CLI 並登入（截圖必備）→ 備 CDP 瀏覽器（選配：有聲書在 Colab 推論用；複製啟動腳本、登入要操作的網站）→ 預核准常用指令（免每次跳權限框）。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 環境準備 / 配置環境 / 把環境裝好 / 第一次使用要準備什麼 / 我要開始用 / 怎麼開始 / 怎麼跑起來 / 準備 CDP 環境 / 裝 codex / setup / install」；以及遇到「缺 uv / 沒裝 uv / 缺 Node 或 npx / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器 / serve 提示缺工具」等狀況時，也觸發本 skill。
+description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套件管理器（macOS Homebrew / Windows Scoop）裝 uv 與 Node（nvm，Node 24 LTS）→ uv sync → 裝 Codex CLI 並登入（截圖必備）→ 備 CDP 瀏覽器（選配：有聲書在 Colab 推論用；複製啟動腳本、登入要操作的網站）→ 預核准常用指令（免每次跳權限框）。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 環境準備 / 配置環境 / 把環境裝好 / 第一次使用要準備什麼 / 我要開始用 / 怎麼開始 / 怎麼跑起來 / 準備 CDP 環境 / 裝 codex / setup / install」；以及遇到「缺 uv / 沒裝 uv / 缺 Node / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器 / serve 提示缺工具」等狀況時，也觸發本 skill。
 ---
 
 # setup
@@ -46,8 +46,8 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
 
 **3b. uv**（看板必備）：`uv --version` 有 → 跳過；否則 `brew install uv`／`scoop install uv`（Linux：`curl -LsSf https://astral.sh/uv/install.sh | sh`）。macOS Apple Silicon 若由 Claude 跑，`brew` 要用完整路徑 `/opt/homebrew/bin/brew`（見 3a 註）。
 
-**3c. Node（用 nvm 裝 Node 24 LTS）**——渲染驗收、有聲書的 CDP 腳本（`node …`）都要 Node；`.mcp.json` 內建的 Playwright MCP 也靠 `npx` 啟動。
-`node --version` 與 `npx --version` 都有且 Node ≥ 22（內建 WebSocket，CDP 腳本要用）→ 跳過；**沒有 Node 時才裝**，裝就裝 24 LTS、用 nvm（依 OS）：
+**3c. Node（用 nvm 裝 Node 24 LTS）**——渲染驗收、有聲書的 CDP 腳本（`node …`）都要 Node。
+`node --version` 有且 ≥ 22（內建 WebSocket，CDP 腳本要用）→ 跳過；**沒有 Node 時才裝**，裝就裝 24 LTS、用 nvm（依 OS）：
 - **Windows**（Scoop 裝 nvm-windows）：
   ```powershell
   scoop install nvm
@@ -73,7 +73,7 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
   export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm install 24 && nvm use 24
   ```
-裝完用 `node --version`（應為 v24.x）+ `npx --version` 確認。
+裝完用 `node --version`（應為 v24.x）確認。
 
 > 統一走套件管理器，未來新工具同一管道、移除也乾淨（`brew/scoop uninstall uv nvm`）。勿改成各平台官方安裝器（Linux 例外）。
 
@@ -121,7 +121,7 @@ uv sync --project "<PLUGIN_DIR>"
    - macOS／Linux：`bash "$(pwd)/.browser/launch-chrome-cdp.sh"`
    會開出一台帶 9222 埠的 Chrome（背景、不阻塞）。確認 `curl -s http://127.0.0.1:9222/json/version` 有回應。
 3. **唯一需要「使用者」親手做的事：在那台 Chrome 登入要操作的網站**（有聲書＝有 Colab 額度的 Google 帳號）。登入無法自動化、只有真人能做；Claude 可以幫忙打開登入頁，但**不碰帳密**。登一次就好，profile 會記住、下次免登。
-4. 登入後即可直接用，不必重啟 Claude Code。換 port 就改啟動參數，並設環境變數 `CDP_URL`（CDP 腳本）／`PLAYWRIGHT_CDP_URL`（內建 Playwright MCP）。
+4. 登入後即可直接用，不必重啟 Claude Code。換 port 就改啟動參數，CDP 腳本的連線位址跟著改（例：環境變數 `CDP_URL`）。
 
 ### 7. 預核准常用指令（免每次跳權限框）
 流程會反覆跑 `uv run`、`codex exec`、`node` 等指令，預設**每次都會問權限**，一次流程十幾、二十框很煩。**徵得使用者同意後**，把這些預先核准。

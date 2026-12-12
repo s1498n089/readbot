@@ -3,7 +3,7 @@
 以「把 Ad Generator 做成 plugin」為例，記錄**官方機制**與**實戰踩過的坑**（後者文件上查不到）。
 
 > 📌 註：本教學以本 repo 的**前身 ad-generator**（廣告生圖看板）為範例，目錄與 skill 名稱和現在的 readbot 略有不同
->（readbot 現有 `digitize-book`／`tutor`／`serve`／`setup` 四個 skill、看板改為 `book/` 書庫），但 **plugin 機制完全一樣**——
+>（readbot 現有 `digitize-book`／`tutor`／`audiobook`／`serve`／`setup` 五個 skill、看板改為 `book/` 書庫；**readbot 已不內建 MCP**——`.mcp.json`／Playwright 於 2026-12 移除，瀏覽器改由 Claude 臨場寫 CDP 腳本），但 **plugin 機制完全一樣**——
 > 下面講的清單檔位置、用 Base directory 推 plugin 根、`.mcp.json` 變數展開、發版流程，照樣適用。把 `ad-generator` 心裡換成 `readbot` 即可。
 
 官方文件：
@@ -207,7 +207,7 @@ Claude Code 跑 plugin 時會注入幾個路徑變數，**只在「真的被安�
 - ⚠️ `$CLAUDE_PLUGIN_DATA` 在 skill bash 是否注入，**我們還沒實機驗過**（同一家族、同風險）。所以 skill bash 裡**要寫檔，別賭它**。
 
 ### 我們的取捨（對照最好懂）
-- **`.mcp.json`（JSON，可靠）**：`--cdp-endpoint ${PLAYWRIGHT_CDP_URL:-http://127.0.0.1:9222}`、`--output-dir ${CLAUDE_PROJECT_DIR:-.}/.browser/out`（MCP 輸出與生圖暫存**同站、都放使用者專案 `.browser/`**、已 gitignore、plugin 全程不被寫——**刻意不用 `CLAUDE_PLUGIN_DATA`**：免得多處說法打架，也不必賭它在 skill bash 到底有沒有注入）。
+- **`.mcp.json`（JSON，可靠；ad-generator 時期的做法，readbot 已移除）**：`--cdp-endpoint ${PLAYWRIGHT_CDP_URL:-http://127.0.0.1:9222}`、`--output-dir ${CLAUDE_PROJECT_DIR:-.}/.browser/out`（MCP 輸出與生圖暫存**同站、都放使用者專案 `.browser/`**、已 gitignore、plugin 全程不被寫——**刻意不用 `CLAUDE_PLUGIN_DATA`**：免得多處說法打架，也不必賭它在 skill bash 到底有沒有注入）。
 - **skill bash（不賭變數）**：暫存檔寫**使用者專案的 `.browser/tmp/`**（`${CLAUDE_PROJECT_DIR:-$(pwd)}/.browser/tmp`，cwd=使用者專案可靠、保證可寫），收尾清掉。原則：**plugin 維持唯讀乾淨、寫入都落使用者端**。
 - **定位包內檔**（`server.py`/`templates/`）：從 skill 的 Base directory 推，**不用** `$CLAUDE_PLUGIN_ROOT`。
 

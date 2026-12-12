@@ -46,7 +46,7 @@ book/<書>/output/<語言>/audio/ch<n>/
 | 對話範例 | 「提示：」「模型回答：」 | 把畫面上的標籤（頭像、縮寫）換成聽得懂的說法，內容照唸 |
 | 補充框／譯注 | 「補充：標題。」／「譯注：」 | 工具自動加，內容照唸 |
 
-- **不加書外知識、不加評論**——那是 note 的事。口述只描述書上（圖上、程式裡）有的東西。
+- **不加書外知識、不加評論**：口述只描述書上（圖上、程式裡）有的東西。
 - 個別句子非改不可（例：逐個列出的 token「.」唸不出來 → 改成「句點」）可以直接改 `draft.txt`，但要少；check 會把它列成「散文改動」提醒，逐條確認是刻意的。
 
 ### 步驟
@@ -58,7 +58,7 @@ book/<書>/output/<語言>/audio/ch<n>/
 4. **stats**：`narrate.py stats <ch.txt>` → 字數、估計分鐘、各段長度，回報給使用者，**請他先看口語稿**再進語音。
 
 ## 4. 語音：Colab 推論
-> 本機沒 GPU、TTS 大模型跑不動 → **一律 Colab**。用 Playwright MCP 接管 CDP Chrome（沒開就跑 `.browser/launch-chrome-cdp.*`，或直接以 `--remote-debugging-port=9222 --user-data-dir=.browser/.chrome_cdp` 啟動 Chrome），**登入由使用者自己來**（不碰帳密；可以幫他點開登入頁）。
+> 本機沒 GPU、TTS 大模型跑不動 → **一律 Colab**。**臨場寫 CDP 腳本**接管 CDP Chrome（腳本放 `.browser/tmp/`、不進版控，Node 22+ 內建 WebSocket 就夠，**不用 Playwright**；Chrome 沒開就跑 `.browser/launch-chrome-cdp.*`，或直接以 `--remote-debugging-port=9222 --user-data-dir=.browser/.chrome_cdp` 啟動 Chrome），**登入由使用者自己來**（不碰帳密；可以幫他點開登入頁）。
 
 1. **產 notebook**（口語稿直接內嵌，不必另外上傳檔案）：
    ```
@@ -67,8 +67,13 @@ book/<書>/output/<語言>/audio/ch<n>/
    - 可多個 `--job`／`--run`；`zip:<工作>` 插一格「打包下載」；`note:<文字>` 插一格說明。
    - 試聽：另做一份 2 分鐘左右的 `sample.txt`（從口語稿挑：英文術語段、日期數字段、一段圖描述），每個候選聲音 `--run 引擎@sample` 各跑一次、`zip:sample` 下載，請使用者聽完再選；整章的 `--run` 格子放在後面，選定後只跑那一格。
 2. **不 mount Drive**：模型、venv、輸出都在 VM 的 `/content/rb`（notebook 本身存在使用者 Drive 沒關係）。每個引擎一個 uv venv，互不衝突；每段已合成就跳過，斷線重跑可續。
-3. **上傳與執行**：Colab 首頁「上傳筆記本」→ 檔案選擇器 → `browser_file_upload`。確認執行階段是 GPU（metadata 已指定 L4；T4 不支援 bf16，Breeze 類模型會出問題）。照順序執行格子，長的用 `browser_wait_for` 等輸出出現 `RB_DONE`。
-4. **收成**：打包格會 `files.download()`；把 zip 解到 `output/<語言>/audio/ch<n>/`（只放 mp3＋manifest），試聽檔放 `tmp/<書>/audio/`。
+3. **上傳與執行**（CDP）：
+   - 找分頁：`GET http://127.0.0.1:9222/json/list` → Colab 分頁的 `webSocketDebuggerUrl`；連上後用 `Runtime.evaluate`（`awaitPromise`＋`returnByValue`）讀寫頁面。Colab 元件多包在 shadow DOM，找元素要穿透 `shadowRoot`。
+   - 上傳：Colab 首頁「上傳筆記本」（或 Ctrl+O →「上傳」）開出對話框 → 對裡面的 `input[type=file]`（accept=.ipynb）用 `DOM.setFileInputFiles`（傳 `objectId`，不開系統檔案選擇器）；上傳完分頁網址會變成 `/drive/<id>`。
+   - 確認執行階段是 GPU（metadata 已指定 L4；T4 不支援 bf16，Breeze 類模型會出問題）。
+   - 執行：點一下要停的那格（例：試聽的打包格）→ `Input.dispatchKeyEvent` 送 **Ctrl+F8**（執行它前面所有格）；單格用 Ctrl+Enter。
+   - 監看：每格 `.cell` 的 class 有 `pending`／`running`，輸出文字在格內 `.output`；引擎跑完會印 `RB_DONE <引擎>`。長的別死等，隔幾分鐘看一次。
+4. **收成**：執行打包格**之前**先用 CDP `Browser.setDownloadBehavior`（`allow`、`downloadPath`＝`.browser/tmp/<名>`、`eventsEnabled`）把下載落點改進專案，同一條連線等 `Browser.downloadProgress` 的 `completed`（別落到使用者的 `~/Downloads`）。打包格會 `files.download()`；把 zip 解到 `output/<語言>/audio/ch<n>/`（只放 mp3＋manifest），試聽檔放 `tmp/<書>/audio/`。
 
 ### 引擎（2026-12 的選擇；這領域換代很快，換新模型時更新這段＋`narrate.py` 的 `ENGINES`）
 | 引擎 | 特色 | 授權／注意 |

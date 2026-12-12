@@ -20,18 +20,16 @@ book/
 # Claude Code 本機設定/狀態（skills 在 skills/，.claude 不屬於 plugin，不進版控）
 .claude/
 
-# 註：.mcp.json「進版控」——它是 plugin 內建的 Playwright MCP 宣告（可攜，用 ${PLAYWRIGHT_CDP_URL}
-# 與 ${CLAUDE_PROJECT_DIR} 變數、無機器路徑），安裝者一裝即自動註冊 playwright MCP。使用者特有的登入態不放這裡（見下方 .browser/）。
-
 # 使用者本機的瀏覽器登入態（CDP Chrome profile / 輸出 / 啟動腳本）——機密、機器專屬，絕不進版控。
 # setup 會在「使用者專案」底下建這個資料夾；登入只存在使用者端。CDP 是讀書機器人接「線上文件」的核心管道。
+# Claude 臨場寫的 CDP 腳本也放這裡（.browser/tmp/），不用 Playwright、不進版控。
 .browser/
 
 # 過程性暫存夾（讀寫 JSON / dump 等中間檔寫這、用完清掉，不進版控）
 tmp/
 
 # 使用者個人化的風格檔（因人而異、不隨 plugin 散布）：
-#   note-style.md＝筆記口味（tutor／digitize-book 寫筆記前讀）；tutorial-style.md＝陪讀教法（tutor 陪讀前讀）；
+#   note-style.md＝（已停用：筆記功能已移除，留著避免舊檔被誤加）；tutorial-style.md＝陪讀教法（tutor 陪讀前讀）；
 #   narration-style.md＝有聲書的聲音／引擎／語速（audiobook 讀）
 note-style.md
 tutorial-style.md

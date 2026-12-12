@@ -1,7 +1,7 @@
 """
 Readbot — Backend（書籍看板）
 
-掃描專案根的 book/ 當書籍清單；選一本後顯示它 output/ 底下的產物與章節筆記。
+掃描專案根的 book/ 當書籍清單；選一本後顯示它 output/ 底下的產物（本文、有聲書）。
 src/（原始 PDF／照片）不經 UI。電子化／翻譯產物由 digitize-book skill 寫入。
 
 book/<書名>/
@@ -10,7 +10,6 @@ book/<書名>/
   progress.md                       ← 進度（口語記錄，給 digitize-book skill 讀/寫）
   output/cover.png                  ← 封面圖（書卡 icon；config.cover 指它）
   output/<語言>/<格式>/ch<n>/        ← 產物本文（翻譯或數位化）；<格式>=md|ipynb，<語言> 預設 zh_tw
-  output/<語言>/<格式>/note/ch<n>/   ← 章節筆記（跟著同一個格式走）
 
 看板做管理寫入：建書（POST，建骨架＋config/progress）、改設定（PUT config）、刪書（DELETE 整個資料夾）；**output 產物只由 digitize-book skill 寫入**。只綁 127.0.0.1、不打任何外部 API。
 
@@ -65,7 +64,7 @@ def _natkey(name):
 
 
 def _scan_output(book_id):
-    """掃 <book>/output → {語言: {格式: {chapters:[…], notes:[…]}}}（只列非空的）。"""
+    """掃 <book>/output → {語言: {格式: {chapters:[…]}}}（只列非空的）。"""
     base = os.path.join(_book_path(book_id), "output")
     tree = {}
     if not os.path.isdir(base):
@@ -79,18 +78,13 @@ def _scan_output(book_id):
             fp = os.path.join(lp, fmt)
             if not os.path.isdir(fp):
                 continue
-            chapters, notes = [], []
+            chapters = []
             for entry in os.listdir(fp):
-                if not os.path.isdir(os.path.join(fp, entry)):
+                if not os.path.isdir(os.path.join(fp, entry)) or entry == "note":  # note＝已移除的舊筆記資料夾，略過
                     continue
-                if entry == "note":
-                    notes = [
-                        d for d in os.listdir(os.path.join(fp, entry)) if os.path.isdir(os.path.join(fp, entry, d))
-                    ]
-                else:
-                    chapters.append(entry)  # ch1, ch2…（note 以外的子資料夾都當章節）
-            if chapters or notes:
-                fmts[fmt] = {"chapters": sorted(chapters, key=_natkey), "notes": sorted(notes, key=_natkey)}
+                chapters.append(entry)  # ch1, ch2…
+            if chapters:
+                fmts[fmt] = {"chapters": sorted(chapters, key=_natkey)}
         if fmts:
             tree[lang] = fmts
     return tree
@@ -252,15 +246,14 @@ def _resolve_under_output(book_id, *parts):
 
 @app.route("/api/books/<book_id>/doc")
 def api_doc(book_id):
-    """取單一產物檔內容。query：lang、fmt(md|ipynb|audio)、ch、kind(text|note)。audio＝audiobook skill 的口語稿 <ch>.txt。"""
+    """取單一產物檔內容。query：lang、fmt(md|ipynb|audio)、ch。audio＝audiobook skill 的口語稿 <ch>.txt。"""
     if _safe_name(book_id) is None:
         return jsonify({"error": "找不到該書"}), 404
     lang, fmt, ch = request.args.get("lang", ""), request.args.get("fmt", ""), request.args.get("ch", "")
-    kind = request.args.get("kind", "text")
     if fmt not in DOC_EXT:
         return jsonify({"error": "格式只支援 md / ipynb / audio"}), 400
     ext = DOC_EXT[fmt]
-    parts = [lang, fmt] + (["note", ch] if kind == "note" else [ch]) + [ch + "." + ext]
+    parts = [lang, fmt, ch, ch + "." + ext]
     rp, err = _resolve_under_output(book_id, *parts)
     if err:
         return err
@@ -272,12 +265,11 @@ def api_doc(book_id):
 
 @app.route("/api/books/<book_id>/figs")
 def api_figs(book_id):
-    """列某章 images/ 底下有哪些譯圖（figX-Y.<語言碼>.png，語言碼＝這個 lang）。看板靠它決定哪張圖要加「譯圖／原圖」對照切換，免逐張探測 404。query 同 doc：lang、fmt、ch、kind。
+    """列某章 images/ 底下有哪些譯圖（figX-Y.<語言碼>.png，語言碼＝這個 lang）。看板靠它決定哪張圖要加「譯圖／原圖」對照切換，免逐張探測 404。query 同 doc：lang、fmt、ch。
     fmt=audio 時改列該章資料夾裡的 mp3（{"translated": [], "audio": [...]}），看板靠它決定哪幾段掛播放器。"""
     if _safe_name(book_id) is None:
         return jsonify({"error": "找不到該書"}), 404
     lang, fmt, ch = request.args.get("lang", ""), request.args.get("fmt", ""), request.args.get("ch", "")
-    kind = request.args.get("kind", "text")
     if fmt == "audio":
         rp, err = _resolve_under_output(book_id, lang, fmt, ch)
         if err:
@@ -286,7 +278,7 @@ def api_figs(book_id):
         return jsonify({"translated": [], "audio": mp3})
     if fmt not in ("md", "ipynb"):
         return jsonify({"error": "格式只支援 md / ipynb / audio"}), 400
-    parts = [lang, fmt] + (["note", ch] if kind == "note" else [ch]) + ["images"]
+    parts = [lang, fmt, ch, "images"]
     rp, err = _resolve_under_output(book_id, *parts)
     if err:
         return err
@@ -297,7 +289,7 @@ def api_figs(book_id):
 
 @app.route("/api/books/<book_id>/output/<path:relpath>")
 def api_output_file(book_id, relpath):
-    """服務 output/ 底下的任意檔（給本文／筆記內文引用的插圖用）。realpath 擋路徑穿越。"""
+    """服務 output/ 底下的任意檔（本文引用的插圖、有聲書的 mp3）。realpath 擋路徑穿越。"""
     if _safe_name(book_id) is None:
         return jsonify({"error": "找不到該書"}), 404
     rp, err = _resolve_under_output(book_id, relpath)

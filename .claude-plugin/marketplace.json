@@ -4,13 +4,13 @@
     "name": "Allen Chen"
   },
   "metadata": {
-    "description": "Readbot — 讀書機器人 plugin（數位化／翻譯＋章節筆記＋陪讀＋看板）",
+    "description": "Readbot — 讀書機器人 plugin（數位化／翻譯＋陪讀＋有聲書＋看板）",
     "version": "0.0.0"
   },
   "plugins": [
     {
       "name": "readbot",
-      "description": "把 Claude Code 變成讀書機器人：把書數位化（可選翻譯繁中）、整理章節重點、陪讀問答（學習小卡規劃中）。",
+      "description": "把 Claude Code 變成讀書機器人：把書數位化（可選翻譯繁中）、陪讀問答、做成有聲書。",
       "source": "./"
     }
   ]

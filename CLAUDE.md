@@ -2,15 +2,15 @@
 
 ## 這是什麼
 
-**Readbot** —— 把 Claude Code 變成讀書機器人的 plugin：**把書數位化（可選翻譯）、整理重點、陪讀問答**。
-核心是 `digitize-book` skill：把 `book/<書>/src` 的 PDF／照片**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 寫成 ipynb 產物 ＋ 每小節重點筆記 ＋ 截出插圖**。
+**Readbot** —— 把 Claude Code 變成讀書機器人的 plugin：**把書數位化（可選翻譯）、陪讀問答、做成有聲書**。
+核心是 `digitize-book` skill：把 `book/<書>/src` 的 PDF／照片**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 寫成 ipynb 產物 ＋ 截出插圖**。
 
 組成：
 - plugin manifest（`.claude-plugin/`，repo 自己當 marketplace）。
-- 五個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題＋把學到的重點補進該章 note，只增補不改本文）、`audiobook`（有聲書：本文→口語稿 txt→Colab 上跑開源 TTS 出 mp3）、`serve`（開看板）、`setup`（裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器）。
-- **唯讀看板**：Flask（`server.py`）+ Vue 3 CDN（`index.html`／`frontend/`），掃 `book/` 當清單、顯示 `output/`（本文／筆記兩檢視）。
+- 五個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題，不改本文）、`audiobook`（有聲書：本文→口語稿 txt→Colab 上跑開源 TTS 出 mp3）、`serve`（開看板）、`setup`（裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器）。
+- **唯讀看板**：Flask（`server.py`）+ Vue 3 CDN（`index.html`／`frontend/`），掃 `book/` 當清單、顯示 `output/`（本文；有聲書的口語稿＋播放器）。
 - **截圖一律 codex**：digitize-book 的裁切／譯圖只走本機 Codex CLI（`codex exec`＋Pillow，見 `skills/digitize-book/figure-codex.md`）；ChatGPT 路線已移除，plugin 預設使用者一定要裝 codex。
-- CDP 瀏覽器（9222）：audiobook 接管使用者已登入的 Chrome 操作 Colab，用自寫 CDP 腳本（使用者不想用 Playwright）。`.mcp.json` 仍內建 Playwright MCP，但目前沒有 skill 依賴它（見 `docs/cdp-基本觀念.md`）。
+- CDP 瀏覽器（9222）：要操作瀏覽器（audiobook 的 Colab、看板渲染驗收）一律由 Claude **臨場寫 CDP 腳本**（Node 22+ 內建 WebSocket），腳本放 `.browser/tmp/`（gitignored）；**不用 Playwright**（`.mcp.json` 已移除；觀念見 `docs/cdp-基本觀念.md`）。
 
 ## 資料模型（book/，在專案根）
 
@@ -22,11 +22,10 @@ book/<書>/
   output/cover.png                    封面圖（書卡 icon；skill 抽自書第 1 頁）
   output/<語言>/ipynb/ch<n>/ch<n>.ipynb    本文（翻譯或數位化；語言預設 zh_tw）
   output/<語言>/ipynb/ch<n>/images/        插圖（被本文引用）：figX-Y.png 原裁切、figX-Y.<語言>.png 譯圖（task=translate 時每張都生；語言碼同 output 資料夾；看板自動加「譯圖/原圖」對照、預設原圖）
-  output/<語言>/ipynb/note/ch<n>/ch<n>.ipynb   每小節一個重點的章節筆記
   output/<語言>/audio/ch<n>/                 有聲書（audiobook skill）：ch<n>.txt 口語稿、ch<n>-NN.mp3 每段、ch<n>.mp3 整章
 ```
 - 過程檔（PDF 逐頁 PNG）→ `tmp/<書>/pages/`（gitignored）；產物只進 `book/<書>/output/`。
-- **個人風格檔**（專案根、gitignored）：`note-style.md`（筆記口味／結構，`digitize-book`／`tutor` 寫筆記前讀）、`tutorial-style.md`（陪讀教法，`tutor` 陪讀前讀）、`narration-style.md`（有聲書的聲音／引擎／語速，`audiobook` 讀）；**缺檔時 skill 先問使用者、不寫死預設**（見各 skill）。
+- **個人風格檔**（專案根、gitignored）：`tutorial-style.md`（陪讀教法，`tutor` 陪讀前讀）、`narration-style.md`（有聲書的聲音／引擎／語速，`audiobook` 讀）；**缺檔時 skill 先問使用者、不寫死預設**（見各 skill）。
 
 ## 環境與指令（uv）
 
@@ -52,7 +51,7 @@ Lint/format：`uv run ruff format .`、`uv run ruff check --fix .`（手動跑�
 ## 重要 gotchas（勿誤改）
 
 - `server.py` 開頭強制 stdout/stderr 為 UTF-8（避免 Windows cp950 `UnicodeEncodeError`），勿移除。
-- 看板**不碰 output 內容**：產物（翻譯/數位化本文、筆記、插圖）一律由 skill 寫；server 只做管理寫入——建書骨架（POST）、改 config（PUT）、刪書（DELETE），**不寫任何 output 產物**。
+- 看板**不碰 output 內容**：產物（翻譯/數位化本文、插圖、有聲書）一律由 skill 寫；server 只做管理寫入——建書骨架（POST）、改 config（PUT）、刪書（DELETE），**不寫任何 output 產物**。
 - Jinja 停用（`template_folder=None`），`index.html` 以 `send_file` 原始檔服務；勿改成 template 渲染。
 - `static_folder=ROOT, static_url_path=''` 把整個 plugin 目錄透過 HTTP 服務；靠「只綁 127.0.0.1 + 無 CORS」緩解（已知取捨）。
 - 讀檔端點的路徑穿越守門集中在 `_resolve_under_output()`（逐段驗名＋realpath，全專案唯一比對點）、book_id 用 `_safe_name`；書庫用 `--book-dir`／`BOOK_DIR`，預設 `cwd/book`；前端靜態檔永遠從 plugin 目錄（`ROOT`）服務。

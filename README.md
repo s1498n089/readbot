@@ -1,7 +1,7 @@
 # Readbot — 讀書機器人（Claude Code plugin）
 
-把 Claude Code 裝上這包 plugin，就變身讀書機器人：**把書數位化（可選翻譯）、整理重點、陪讀問答**。
-核心是 `digitize-book`：把書（PDF／照片）**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 產出 jupyter（ipynb）＋ 每小節重點筆記 ＋ 截出插圖**；使用者再用看板檢視、用 `tutor` 陪讀。
+把 Claude Code 裝上這包 plugin，就變身讀書機器人：**把書數位化（可選翻譯）、陪讀問答、做成有聲書**。
+核心是 `digitize-book`：把書（PDF／照片）**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 產出 jupyter（ipynb）＋ 截出插圖**；使用者再用看板檢視、用 `tutor` 陪讀。
 
 ## 安裝
 
@@ -19,8 +19,8 @@
 1. **`/readbot:setup`** —— 首次備環境：裝 uv ＋ Node ＋ **Codex CLI**（並 `codex login`；裁圖／譯圖一律靠它），要做有聲書再備一台 **CDP 瀏覽器**、登入 Colab（原理見下方「為什麼要 CDP」）。
 2. **放書進 `book/<書名>/src/`**（一個 PDF，或照片 `src/ch1/*.png`）。書資料夾建議用看板「＋ 新增書」建（會一併生成 `config.json`／`progress.md`）；手動建也行（`config.json` 缺檔視同預設）。
 3. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。
-4. **`/readbot:serve`** —— 開看板（http://localhost:5050），選書看 `output/`（本文／筆記兩檢視）。
-5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答問題、把學到的重點補進該章筆記。
+4. **`/readbot:serve`** —— 開看板（http://localhost:5050），選書看 `output/`（本文；有聲書可邊看邊聽）。
+5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答你對章節的問題。
 6. **`/readbot:audiobook`** —— 做成有聲書：先產口語稿（照書唸，圖／程式碼／數學式改口述），再用 Colab 的 GPU 跑開源 TTS 出 mp3（要你的 Google 帳號登入 Colab）。
 
 ## 為什麼要 CDP
@@ -36,12 +36,11 @@
 | 項目 | 說明 |
 |---|---|
 | `.claude-plugin/` | `plugin.json` + `marketplace.json`（repo 自己當 marketplace，`source: "./"`） |
-| `skills/digitize-book` | **核心**：把 `book/<書>/src` 數位化／翻成 `output/` 的 ipynb ＋ 章節筆記 ＋ 插圖 |
-| `skills/tutor` | 陪讀：回答使用者的章節問題、把學到的重點增補進該章筆記（只增補、不改本文） |
+| `skills/digitize-book` | **核心**：把 `book/<書>/src` 數位化／翻成 `output/` 的 ipynb ＋ 插圖 |
+| `skills/tutor` | 陪讀：回答使用者的章節問題（不改本文） |
 | `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 推論（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
 | `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書用） |
-| `.mcp.json` | 內建 Playwright MCP（CDP 接管 9222 的 Chrome），隨安裝自動註冊 |
 | `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）唯讀看板 ＋ 設計系統 `theme.css` |
 | `templates/`、`docs/` | CDP 啟動腳本範本；plugin 教學／CDP 入門／設計系統 spec |
 
@@ -55,7 +54,6 @@ book/<書>/
   output/cover.png                  封面圖（書卡 icon，抽自書第 1 頁）
   output/zh_tw/ipynb/ch3/ch3.ipynb       本文（翻譯或數位化）
   output/zh_tw/ipynb/ch3/images/         插圖：figX-Y.png 原裁切；翻譯時另有 figX-Y.zh_tw.png 譯圖（看板可切原圖／譯圖）
-  output/zh_tw/ipynb/note/ch3/ch3.ipynb  每小節一個重點的筆記
   output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3-NN.mp3 每段、ch3.mp3 整章（看板的 audio 格式可邊看邊聽）
 ```
 語言層（`zh_tw`）日後可加 `en/`、`ja/`。產物格式目前一律 `ipynb`。
@@ -76,11 +74,10 @@ book/<書>/
 
 放在**專案根**、因人而異、已 gitignore（不隨 plugin 散布）：
 
-- `note-style.md` —— 你要的**筆記口味與結構**（`digitize-book`／`tutor` 寫筆記前先讀、照它寫）。
 - `tutorial-style.md` —— 你要的**陪讀教法**（`tutor` 陪讀前先讀、照它教）。
 - `narration-style.md` —— 你要的**有聲書聲音**（引擎、語者、語速、發音修正清單；`audiobook` 先讀）。
 
-**沒有時 skill 會先問你**「要怎麼整理重點／怎麼被陪讀」，再照你說的做（可順手幫你存成該檔，之後不必再問）。
+**沒有時 skill 會先問你**「想怎麼被陪讀／有聲書要什麼聲音」，再照你說的做（可順手幫你存成該檔，之後不必再問）。
 
 ## 開發者：直接在 repo 跑
 
