@@ -1,8 +1,8 @@
 /* ============================================================
    Readbot — 書籍看板（Vue 3）
-   列 book/ 底下的書、顯示選定書 output/ 的產物；可建書／改設定／刪書。
-   數位化／翻譯、重點整理等產物都在對話裡走 Claude skill（digitize-book）；
-   看板只做管理寫入（建/改設定/刪）、不寫 output 產物、不打外部 API，只跟本地 server 往返。
+   列 book/ 底下的書、顯示選定書 output/ 的產物；可建書／改任務／刪書。
+   產物（本文、插圖、有聲書）都在對話裡由 skill 做（digitize-book、audiobook）；
+   看板只做管理寫入（建／改任務／刪）、不寫 output 產物；資料 API 都在本地 server。
    ============================================================ */
 const { createApp } = Vue;
 
@@ -73,6 +73,7 @@ function renderMd(text, base) {
 }
 
 // 把 .ipynb（JSON）渲染成 HTML：markdown cell 走 renderMd、code cell 包成 <pre>
+// ⚠️ renderIpynb／renderMd 要保持全域、簽名不變：digitize-book 的渲染驗收用 CDP 在頁面上直接呼叫它們。
 function renderIpynb(text, base) {
   let nb;
   try { nb = JSON.parse(text); } catch (e) { return '<p class="ds-muted">（無法解析的 ipynb）</p>'; }
@@ -120,9 +121,9 @@ function renderAudio(text, base, ch, files) {
 createApp({
   data() {
     return {
-      books: [],          // /api/books → [{ id, title, has_output }]
+      books: [],          // /api/books → [{ id, title, author, cover, has_output }]
       selectedId: '',
-      book: null,         // /api/books/<id> → { id, title, output: {lang:{fmt:{chapters}}} }
+      book: null,         // /api/books/<id> → { id, title, author, config, output: {lang:{fmt:{chapters}}} }
       loadingBook: false,
       lang: '', fmt: '', ch: '',   // 目前檢視的座標
       docHtml: '', docLoading: false,
@@ -208,8 +209,7 @@ createApp({
         this.transFigs = figData.translated || [];
         if (!r.ok) { this.docHtml = '<p class="ds-muted">（讀取失敗：' + r.status + '）</p>'; return; }
         const text = await r.text();
-        this.docHtml = this.fmt === 'ipynb' ? renderIpynb(text, base)
-          : this.fmt === 'audio' ? renderAudio(text, base, c, figData.audio) : renderMd(text, base);
+        this.docHtml = this.fmt === 'audio' ? renderAudio(text, base, c, figData.audio) : renderIpynb(text, base);
       } catch (e) {
         console.error('openDoc', e);
         this.docHtml = '<p class="ds-muted">（讀取失敗）</p>';
@@ -244,7 +244,7 @@ createApp({
       }
     },
 
-    // ----- 每本書設定（task 任務；mode 仍為保留欄位）→ PUT 寫進 config.json -----
+    // ----- 每本書設定（task 任務）→ PUT 寫進 config.json -----
     async setConfig(key, val) {
       if (!this.book || !this.book.config || this.book.config[key] === val) return;
       this.book.config[key] = val;  // 樂觀更新
@@ -353,7 +353,7 @@ createApp({
         img.src = trans ? transSrc : origSrc;
         bT.classList.toggle('active', trans);
         bO.classList.toggle('active', !trans);
-        hint.textContent = trans ? 'AI 生成譯圖，可能與原圖有出入' : '書上原始截圖（點「譯圖」看 AI 翻譯版）';
+        hint.textContent = trans ? '圖內文字已翻成中文，有疑問以原圖為準' : '書上原圖（點「譯圖」看翻譯版）';
       };
       bar.appendChild(bO); bar.appendChild(bT); bar.appendChild(hint);
       wrap.appendChild(bar);

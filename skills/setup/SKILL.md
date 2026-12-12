@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套件管理器（macOS Homebrew / Windows Scoop）裝 uv 與 Node（nvm，Node 24 LTS）→ uv sync → 裝 Codex CLI 並登入（截圖必備）→ 備 CDP 瀏覽器（選配：有聲書在 Colab 推論用；複製啟動腳本、登入要操作的網站）→ 預核准常用指令（免每次跳權限框）。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 環境準備 / 配置環境 / 把環境裝好 / 第一次使用要準備什麼 / 我要開始用 / 怎麼開始 / 怎麼跑起來 / 準備 CDP 環境 / 裝 codex / setup / install」；以及遇到「缺 uv / 沒裝 uv / 缺 Node / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器 / serve 提示缺工具」等狀況時，也觸發本 skill。
+description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套件管理器（macOS Homebrew / Windows Scoop）裝 uv 與 Node（nvm，Node 24 LTS）→ uv sync → 裝 Codex CLI 並登入（截圖必備）→ 備 CDP 瀏覽器（有聲書在 Colab 推論必備、數位化渲染驗收也會用；複製啟動腳本、登入要操作的網站）→ 預核准常用指令（免每次跳權限框）。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 環境準備 / 配置環境 / 把環境裝好 / 第一次使用要準備什麼 / 我要開始用 / 怎麼開始 / 怎麼跑起來 / 準備 CDP 環境 / 裝 codex / setup / install」；以及遇到「缺 uv / 沒裝 uv / 缺 Node / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器 / serve 提示缺工具」等狀況時，也觸發本 skill。
 ---
 
 # setup
@@ -10,7 +10,7 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
 > 要備的環境：
 > - **看板**（`/readbot:serve`）：只需要 **uv** 與專案相依（步驟 3b、4）。
 > - **截圖**（`/readbot:digitize-book`）：**一定要 Codex CLI＋登入**（步驟 5）——裁切、譯圖一律由本機 `codex exec` 跑 Python(Pillow)，沒有它就不能截圖。
-> - **有聲書**（`/readbot:audiobook`，選配）：Node（跑 CDP 腳本）＋ **CDP 瀏覽器**（步驟 3c、6）——用 CDP 接管一台使用者已登入的 Chrome 去操作 Colab 跑 TTS 推論。
+> - **CDP 瀏覽器＋Node**（步驟 3c、6）：用 CDP 接管一台使用者已登入的 Chrome。**有聲書**（`/readbot:audiobook`）一定要（操作 Colab 跑 TTS）；**數位化的渲染驗收**也會用（沒有就請使用者自己看一眼）。
 
 ## 步驟
 
@@ -47,7 +47,7 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
 **3b. uv**（看板必備）：`uv --version` 有 → 跳過；否則 `brew install uv`／`scoop install uv`（Linux：`curl -LsSf https://astral.sh/uv/install.sh | sh`）。macOS Apple Silicon 若由 Claude 跑，`brew` 要用完整路徑 `/opt/homebrew/bin/brew`（見 3a 註）。
 
 **3c. Node（用 nvm 裝 Node 24 LTS）**——渲染驗收、有聲書的 CDP 腳本（`node …`）都要 Node。
-`node --version` 有且 ≥ 22（內建 WebSocket，CDP 腳本要用）→ 跳過；**沒有 Node 時才裝**，裝就裝 24 LTS、用 nvm（依 OS）：
+`node --version` 有且 ≥ 22（內建 WebSocket，CDP 腳本要用）→ 跳過。**沒有 Node** → 用 nvm 裝 24 LTS（依 OS，見下）。**有 Node 但低於 22** → 先問使用者：用 nvm 另裝 24 並切過去，或自己升級（Windows 已有 MSI 版 Node 時，再裝 nvm-windows 可能衝突，先講清楚）。
 - **Windows**（Scoop 裝 nvm-windows）：
   ```powershell
   scoop install nvm
@@ -59,11 +59,11 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
   ```bash
   brew install nvm
   mkdir -p ~/.nvm
-  cat >> ~/.zshrc << 'EOF'
+  NVM_PREFIX="$(brew --prefix nvm)"   # Apple Silicon 是 /opt/homebrew/opt/nvm，Intel 是 /usr/local/opt/nvm
+  cat >> ~/.zshrc << EOF
 
-  export NVM_DIR="$HOME/.nvm"
-  [ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"
-  [ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"
+  export NVM_DIR="\$HOME/.nvm"
+  [ -s "$NVM_PREFIX/nvm.sh" ] && \. "$NVM_PREFIX/nvm.sh"
   EOF
   source ~/.zshrc
   nvm install 24 && nvm use 24
@@ -75,7 +75,8 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
   ```
 裝完用 `node --version`（應為 v24.x）確認。
 
-> 統一走套件管理器，未來新工具同一管道、移除也乾淨（`brew/scoop uninstall uv nvm`）。勿改成各平台官方安裝器（Linux 例外）。
+> uv 與 nvm 統一走套件管理器，移除也乾淨（`brew/scoop uninstall uv nvm`），勿改成各平台官方安裝器（Linux 例外）。Codex CLI 照官方建議的方式裝（步驟 5）。
+> 剛裝好的工具，同一個 session 的新 Bash 呼叫不一定吃得到 PATH——驗證時用完整路徑，或請使用者重開 Claude Code。
 
 ### 4. 安裝專案相依（看板必備）
 ```bash
@@ -99,36 +100,33 @@ uv sync --project "<PLUGIN_DIR>"
 3. **登入（只有使用者能做）**：請使用者自己跑 `codex login`（可在 Claude Code 輸入 `! codex login`；或執行 `codex` 後選 **Sign in with ChatGPT**），會開瀏覽器用 ChatGPT 帳號登入。完成後 `codex login status` 要顯示已登入。
 4. 回報 codex 版本與登入狀態。**沒裝好或沒登入就明講「截圖做不了」**，別讓後面的 digitize-book 跑到一半才發現。
 
-### 6. 備 CDP 瀏覽器（選配：有聲書在 Colab 推論用）
-`audiobook` 用 CDP 接管一台**使用者已登入**的 Chrome 去操作 Colab（上傳 notebook、執行、下載音檔）；Claude 直接寫 CDP 腳本下指令，不必另外裝東西，但那台 Chrome 要本機備好：
+### 6. 備 CDP 瀏覽器（有聲書必備；數位化的渲染驗收也會用）
+`audiobook` 用 CDP 接管一台**使用者已登入**的 Chrome 去操作 Colab（上傳 notebook、執行、下載音檔）；`digitize-book` 用它打開看板檢查本文渲染。Claude 直接寫 CDP 腳本下指令，不必另外裝東西，但那台 Chrome 要本機備好：
 
-1. **把啟動腳本放進「使用者專案」的 `.browser/`**（登入態是使用者資產、不放 plugin 內）：
-   ```bash
-   mkdir -p "$(pwd)/.browser"
-   cp "<PLUGIN_DIR>/templates/launch-chrome-cdp.bat" "$(pwd)/.browser/"   # Windows
-   cp "<PLUGIN_DIR>/templates/launch-chrome-cdp.sh"  "$(pwd)/.browser/"   # macOS / Linux
-   ```
-   提醒使用者把 `.browser/` 加進自己專案的 `.gitignore`（裡面有登入態）。
-
-   ⚠️ **`.browser/` 已經有腳本時別直接跳過，先跟 template 比對**——這份是「複製一次就分家」的個人副本，template 之後改版它不會自動跟上，會一直印過期的指示：
-   ```bash
-   diff "<PLUGIN_DIR>/templates/launch-chrome-cdp.bat" "$(pwd)/.browser/launch-chrome-cdp.bat"   # Windows（.sh 同理）
-   ```
-   - **相同** → 跳過，不用動。
-   - **不同** → 把 diff 拿給使用者看，並說明兩種可能：① template 更新了；② 他自己改過（最常見是手動把 `CHROME` 指到非預設的 chrome.exe 路徑）。**徵得同意再覆蓋**；若含他的客製就別整份蓋掉，只把 template 的新內容併進去。
+1. **把啟動腳本放進「使用者專案」的 `.browser/`**（登入態是使用者資產、不放 plugin 內）。只複製這台 OS 用的那一份（Windows＝`.bat`，macOS／Linux＝`.sh`）：
+   - **目的檔不存在** → 建資料夾、複製，並放一個只有 `*` 的 `.gitignore`，讓整個 `.browser/`（含 Google 登入 cookie）不會被使用者專案 commit：
+     ```bash
+     mkdir -p "$(pwd)/.browser" && printf '*\n' > "$(pwd)/.browser/.gitignore"
+     cp "<PLUGIN_DIR>/templates/launch-chrome-cdp.bat" "$(pwd)/.browser/"   # Windows（macOS／Linux 換 .sh）
+     ```
+   - **目的檔已存在** → **先比對、別直接覆蓋**（這份是複製後就分家的個人副本，使用者可能改過 `CHROME` 路徑）：
+     ```bash
+     diff "<PLUGIN_DIR>/templates/launch-chrome-cdp.bat" "$(pwd)/.browser/launch-chrome-cdp.bat"
+     ```
+     相同就跳過；不同就把 diff 給使用者看，**徵得同意再更新**——含他的客製就只把 template 的新內容併進去。`.browser/.gitignore` 不存在也補上。
 2. **由「Claude」幫使用者啟動那台 Chrome**（不必使用者手動雙擊——Claude 跑腳本＝等同人親手雙擊）：
    - Windows：`cmd //c "$(pwd)/.browser/launch-chrome-cdp.bat"`
    - macOS／Linux：`bash "$(pwd)/.browser/launch-chrome-cdp.sh"`
    會開出一台帶 9222 埠的 Chrome（背景、不阻塞）。確認 `curl -s http://127.0.0.1:9222/json/version` 有回應。
 3. **唯一需要「使用者」親手做的事：在那台 Chrome 登入要操作的網站**（有聲書＝有 Colab 額度的 Google 帳號）。登入無法自動化、只有真人能做；Claude 可以幫忙打開登入頁，但**不碰帳密**。登一次就好，profile 會記住、下次免登。
-4. 登入後即可直接用，不必重啟 Claude Code。換 port 就改啟動參數，CDP 腳本的連線位址跟著改（例：環境變數 `CDP_URL`）。
+4. 登入後即可直接用，不必重啟 Claude Code。port 固定 9222；要換的話，啟動腳本和臨場寫的 CDP 腳本都要一起改。
 
 ### 7. 預核准常用指令（免每次跳權限框）
 流程會反覆跑 `uv run`、`codex exec`、`node` 等指令，預設**每次都會問權限**，一次流程十幾、二十框很煩。**徵得使用者同意後**，把這些預先核准。
 
 > ⚠️ 這步會**修改使用者專案的 `.claude/settings.local.json`**（本機級、Claude Code 預設 gitignore、不進使用者專案的版控）。動手前先講清楚、徵得同意；用「合併」不覆蓋。
 
-跑這個小腳本（讀現有→合併去重→原子寫回；只 append、不刪別人的設定。帶 `--project` 用 plugin venv——使用者專案不一定有 pyproject，裸 `uv run` 會失敗）：
+跑這個小腳本（讀現有→合併去重→原子寫回；只 append、不刪別人的設定；現有檔讀不了就停下回報、不覆寫。帶 `--project` 用 plugin venv——使用者專案不一定有 pyproject，裸 `uv run` 會失敗）：
 ```bash
 uv run --project "<PLUGIN_DIR>" python - <<'PY'
 import json, os
@@ -136,23 +134,25 @@ d = os.path.join(os.getcwd(), ".claude"); os.makedirs(d, exist_ok=True)
 p = os.path.join(d, "settings.local.json")
 cfg = {}
 if os.path.isfile(p):
-    try: cfg = json.load(open(p, encoding="utf-8"))
-    except Exception: cfg = {}
+    try: cfg = json.load(open(p, encoding="utf-8-sig"))   # utf-8-sig：PowerShell 寫的檔可能帶 BOM
+    except Exception as e: raise SystemExit(f"[x] 讀不了現有的 {p}（{e}），先別動它、回報使用者")
 perms = cfg.setdefault("permissions", {})
 allow = perms.setdefault("allow", [])
 for x in ["Bash(uv run:*)", "Bash(uv sync:*)", "Bash(codex exec:*)", "Bash(codex login status)", "Bash(node:*)",
-          "Bash(curl:*)", "Bash(mkdir:*)", "Bash(ls:*)", "Bash(cmd:*)", "Bash(bash:*)",
-          "Write(book/**)", "Edit(book/**)", "Read(book/**)", "Write(tmp/**)", "Edit(tmp/**)", "Read(tmp/**)"]:
+          "Bash(curl:*)", "Bash(mkdir:*)", "Bash(ls:*)",
+          "Write(book/**)", "Edit(book/**)", "Write(tmp/**)", "Edit(tmp/**)", "Write(.browser/tmp/**)", "Edit(.browser/tmp/**)"]:
     if x not in allow: allow.append(x)
 tmp = p + ".tmp"; json.dump(cfg, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2); os.replace(tmp, p)
 print("[ok] merged permissions into", p)
 PY
 ```
-- `uv run`／`uv sync`（跑 server／腳本）、`codex exec`（截圖）、`codex login status`（自檢）、`node`（渲染驗收、CDP 腳本）、`curl`（探 CDP 埠）、`mkdir`（建暫存夾）、`ls`（列檔）、`cmd`／`bash`（啟動 Chrome 腳本：Windows 用 `cmd` 跑 `.bat`、macOS／Linux 用 `bash` 跑 `.sh`），以及 `Write/Edit/Read(book/** 與 tmp/**)`（讀寫書庫產物與過程檔）。**破壞性的 `rm`／`taskkill` 刻意不放行**，每次問過再做。
-- 設定在**新 session 才生效**（這個 session 內若還會問，重啟／`/reload-plugins` 後就不會了）。
+- `uv run`／`uv sync`（跑 server／腳本）、`codex exec`（截圖）、`codex login status`（自檢）、`node`（渲染驗收、CDP 腳本）、`curl`（探看板與 CDP 埠）、`mkdir`、`ls`，以及寫入 `book/**`、`tmp/**`、`.browser/tmp/**`（產物、過程檔、CDP 腳本與下載）。
+- ⚠️ 跟使用者講清楚：`uv run`、`node`、`codex exec`（加上 `--sandbox danger-full-access`）本身都能執行任意程式，放行它們＝信任這些工具，不是只放行某幾個動作。
+- `rm`／`taskkill`、啟動 Chrome 的 `cmd`／`bash` **不預核准**，照樣跳權限框。
+- 設定在**新 session 才生效**；這個 session 內若還會問，重開 Claude Code。
 
 ### 8. 回報
 環境就緒。接著可：
-- `/readbot:serve` —— 開看板檢視／新增／編輯／刪除項目。
+- `/readbot:serve` —— 開看板：檢視產物、新增／刪除書、切換任務。
 - `/readbot:digitize-book` —— 數位化／翻譯書籍（截圖用本機 codex，見步驟 5）。
 - `/readbot:audiobook` —— 把做好的章節做成有聲書（Colab 推論要步驟 6 的 CDP 瀏覽器）。

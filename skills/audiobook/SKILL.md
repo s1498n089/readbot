@@ -9,7 +9,7 @@ description: 把已翻譯／數位化好的章節（output/<語言>/ipynb 本文
 分兩關，**先文字、後聲音**：
 
 1. **口語稿**（`ch<n>.txt`）：照書唸，只把念不出來的東西改成口述。在本機做、使用者可先看。
-2. **語音**（`ch<n>-NN.mp3`、`ch<n>.mp3`）：用口語稿在 **Colab GPU** 推論（本機沒有 GPU）。
+2. **語音**（`ch<n>-NN.mp3`、`ch<n>.mp3`）：用口語稿在 **Colab GPU** 推論（TTS 模型要 GPU）。
 
 ## 0. 取得 plugin 根目錄
 同其他 skill：系統給的「Base directory for this skill」上兩層＝`<PLUGIN_DIR>`。工具一律：
@@ -17,19 +17,19 @@ description: 把已翻譯／數位化好的章節（output/<語言>/ipynb 本文
 
 ## 1. 先弄清楚
 - **哪本書、哪幾章**：預設一次一章；語言預設 `zh_tw`（唸譯文）。
-- **讀專案根的 `narration-style.md`**（個人偏好：用哪個引擎／語者、語速、圖描述要多細……）。**缺檔就先問使用者**，別自己定；第一次做建議先跑「試聽」（§4）讓使用者用耳朵選，選完幫他存進 `narration-style.md`。
+- **讀專案根的 `narration-style.md`**（個人偏好：用哪個引擎／語者、圖描述要多細、發音修正清單……；目前三個引擎都沒有語速參數）。**缺檔就先問使用者**，別自己定；第一次做建議先跑「試聽」（§4）讓使用者用耳朵選，選完幫他存進 `narration-style.md`。
 - 讀 `book/<書>/progress.md`：這本有沒有做過 audio、用的是哪個聲音（同一本書要一致）。
 
 ## 2. 產物與檔案
 ```
 book/<書>/output/<語言>/audio/ch<n>/
   ch<n>.txt        口語稿：就是要唸的字。一行一段；【標題】獨立一行＝一個音檔段落（標題本身也會唸）
-  ch<n>-NN.mp3     每段一個（NN＝第幾個有內文的【標題】段；只有標題沒內文的段併進下一段）
+  ch<n>-NN.mp3     每段一個（NN 從 00 起，依序數有內文的段；只有標題沒內文的段併進下一段）
   ch<n>.mp3        整章連續版（開車用）
   manifest.json    引擎、語者、每段秒數
 ```
 - 過程檔 → `tmp/<書>/audio/ch<n>/`（`draft.txt`／`todo.md`／`fills.md`）；Colab notebook → `tmp/<書>/audio/`。
-- 看板的「audio」格式會顯示口語稿、有音檔的段落附播放器（server 的 `DOC_EXT`／`/figs?fmt=audio`）。
+- 看板的「audio」格式會顯示口語稿、有音檔的段落附播放器；看板只認 `ch<n>.txt`、`ch<n>-NN.mp3`、`ch<n>.mp3` 這三種檔名。
 
 ## 3. 口語稿（核心）
 > 🎯 **能不改就不改**：散文**照抄譯文**——由工具抄、**不要手打**（手打必漏字改字）。工具只做「朗讀正規化」：去 markdown／網址／emoji、行內程式碼與簡單數學換成念得出來的寫法（`softmax_naive`→「softmax naive」、`<think>`→「think 標籤」、`$x^{(2)}$`→「x 2」）、`vs.`→「對比」。
@@ -58,37 +58,42 @@ book/<書>/output/<語言>/audio/ch<n>/
 4. **stats**：`narrate.py stats <ch.txt>` → 字數、估計分鐘、各段長度，回報給使用者，**請他先看口語稿**再進語音。
 
 ## 4. 語音：Colab 推論
-> 本機沒 GPU、TTS 大模型跑不動 → **一律 Colab**。**臨場寫 CDP 腳本**接管 CDP Chrome（腳本放 `.browser/tmp/`、不進版控，Node 22+ 內建 WebSocket 就夠，**不用 Playwright**；Chrome 沒開就跑 `.browser/launch-chrome-cdp.*`，或直接以 `--remote-debugging-port=9222 --user-data-dir=.browser/.chrome_cdp` 啟動 Chrome），**登入由使用者自己來**（不碰帳密；可以幫他點開登入頁）。
+> TTS 一律在 **Colab** 推論。
+> - 瀏覽器：**臨場寫 CDP 腳本**（放 `.browser/tmp/`，Node 22+ 內建 WebSocket）接管 CDP Chrome。Chrome 沒開就跑 `.browser/launch-chrome-cdp.*`。
+> - **登入由使用者自己來**（不碰帳密；可以幫他點開登入頁）。
 
 1. **產 notebook**（口語稿直接內嵌，不必另外上傳檔案）：
    ```
    narrate.py colab tmp/<書>/audio/<名>.ipynb --job ch<n>=<ch.txt> --run <引擎>[:語者]@ch<n> --run zip:ch<n>
    ```
-   - 可多個 `--job`／`--run`；`zip:<工作>` 插一格「打包下載」；`note:<文字>` 插一格說明。
+   - **工作名一定要等於章資料夾名**（`ch<n>`）：它決定 mp3 檔名前綴，取別的名字看板就掛不上播放器。
+   - 可多個 `--job`／`--run`；`zip:<工作>` 插一格「打包下載」；`note:<文字>` 插一格說明；`--gpu`（預設 L4）、`--bitrate`（預設 96k）。
+   - `:語者` 的格式各引擎不同，見下方引擎表。
    - 試聽：另做一份 2 分鐘左右的 `sample.txt`（從口語稿挑：英文術語段、日期數字段、一段圖描述），每個候選聲音 `--run 引擎@sample` 各跑一次、`zip:sample` 下載，請使用者聽完再選；整章的 `--run` 格子放在後面，選定後只跑那一格。
 2. **不 mount Drive**：模型、venv、輸出都在 VM 的 `/content/rb`（notebook 本身存在使用者 Drive 沒關係）。每個引擎一個 uv venv，互不衝突；每段已合成就跳過，斷線重跑可續。
 3. **上傳與執行**（CDP）：
    - 找分頁：`GET http://127.0.0.1:9222/json/list` → Colab 分頁的 `webSocketDebuggerUrl`；連上後用 `Runtime.evaluate`（`awaitPromise`＋`returnByValue`）讀寫頁面。Colab 元件多包在 shadow DOM，找元素要穿透 `shadowRoot`。
    - 上傳：Colab 首頁「上傳筆記本」（或 Ctrl+O →「上傳」）開出對話框 → 對裡面的 `input[type=file]`（accept=.ipynb）用 `DOM.setFileInputFiles`（傳 `objectId`，不開系統檔案選擇器）；上傳完分頁網址會變成 `/drive/<id>`。
    - 確認執行階段是 GPU（metadata 已指定 L4；T4 不支援 bf16，Breeze 類模型會出問題）。
-   - 執行：點一下要停的那格（例：試聽的打包格）→ `Input.dispatchKeyEvent` 送 **Ctrl+F8**（執行它前面所有格）；單格用 Ctrl+Enter。
-   - 監看：每格 `.cell` 的 class 有 `pending`／`running`，輸出文字在格內 `.output`；引擎跑完會印 `RB_DONE <引擎>`。長的別死等，隔幾分鐘看一次。
-4. **收成**：執行打包格**之前**先用 CDP `Browser.setDownloadBehavior`（`allow`、`downloadPath`＝`.browser/tmp/<名>`、`eventsEnabled`）把下載落點改進專案，同一條連線等 `Browser.downloadProgress` 的 `completed`（別落到使用者的 `~/Downloads`）。打包格會 `files.download()`；把 zip 解到 `output/<語言>/audio/ch<n>/`（只放 mp3＋manifest），試聽檔放 `tmp/<書>/audio/`。
+   - 執行：點一下打包格 → `Input.dispatchKeyEvent` 送 **Ctrl+F8**（執行它**前面**所有格，不含打包格本身）→ 等 `RB_DONE` → 設好下載落點（見下一步）→ 對打包格送 Ctrl+Enter。
+   - 監看：每格 `.cell` 的 class 有 `pending`／`running`，輸出文字在格內 `.output`；引擎跑完會印 `RB_DONE <引擎>`。格子停了卻沒有 `RB_DONE`＝失敗，去看該格輸出或 `/content/rb/log_<tag>.txt` 的 Traceback。長的別死等，隔幾分鐘看一次。
+4. **收成**：執行打包格**之前**先用 CDP `Browser.setDownloadBehavior`（`allow`、`downloadPath`＝`.browser/tmp/<名>`、`eventsEnabled`）把下載落點改進專案，同一條連線等 `Browser.downloadProgress` 的 `completed`（別落到使用者的 `~/Downloads`）。打包格會 `files.download()`。zip 裡是 `<引擎tag>/<工作>/…` 兩層（可能有好幾個聲音）：先解到 `.browser/tmp/<名>/`，**只取選定聲音那一夾**的 mp3＋manifest，攤平放進 `output/<語言>/audio/ch<n>/`；試聽檔放 `tmp/<書>/audio/`。
+   - 佇列還在跑、想先拿已完成的聲音 → 不必中斷：左側「檔案」面板（`colab-file-tree`）展開 `rb/out/<引擎>/<工作>/`，點檔案列的「⋮」（aria-label「可對檔案「…」執行的其他動作」）→「下載」，一樣先設好下載落點。⚠️ 同一列還有 Gemini（spark）按鈕，別點錯；新資料夾要先按重新整理才看得到。
 
 ### 引擎（2026-12 的選擇；這領域換代很快，換新模型時更新這段＋`narrate.py` 的 `ENGINES`）
-| 引擎 | 特色 | 授權／注意 |
-|---|---|---|
-| `bluemagpie` | 台灣口音、中英夾雜（OpenFormosa／台大）；語者 `female_voice`、`hung_yi_lee` | 權重 Apache-2.0；**內附語者與其輸出僅限研究／非商用** |
-| `breeze` | Breeze TTS 2（3B），Artificial Analysis 開源權重前段；voice design 生參考音後整章 clone | 權重與輸出**非商用**；需 bf16（L4 以上） |
-| `ming` | Ming-3.0-tts-0.5B（inclusionAI），發音穩健度榜首 | MIT |
-- 新增引擎：`colab/eng_<名>.py` 實作 `synth(text) -> (wav, sr)` 後呼叫 `run_job(...)`，`narrate.py` 的 `ENGINES` 加安裝指令。
-- 中國訓練為主的模型（breeze、ming）送進模型前先轉簡體（`t2s=True`，只影響字形）；台灣口音模型不轉。
+| 引擎 | 特色 | `:語者` 格式 | 授權／注意 |
+|---|---|---|---|
+| `bluemagpie` | 台灣口音、中英夾雜（OpenFormosa／台大） | 內附語者 id：`female_voice`（預設）、`hung_yi_lee` | 權重 Apache-2.0；**內附語者與其輸出僅限研究／非商用** |
+| `breeze` | Breeze TTS 2（3B）；voice design 生參考音後整章 clone | 中文聲音描述（不給就用預設描述） | 權重與輸出**非商用**；需 bf16（L4 以上） |
+| `ming` | Ming-3.0-tts-0.5B（inclusionAI） | `VM 上的參考音路徑\|逐字稿`；不給就用 repo 內附的範例聲音 | MIT |
+- 新增引擎：`colab/eng_<名>.py` 實作 `synth(text) -> (wav, sr)` 後呼叫 `run_job(...)`；`narrate.py` 的 `ENGINES` 加一項（`title`、`install`、`default_voice`），venv 要裝 `soundfile`、`numpy`（`t2s=True` 時再加 `opencc`）。
+- breeze、ming 的官方範例都是簡體，送進模型前先轉簡體（`t2s=True`）；轉換可能把字併掉（例：乾→干），抽聽到唸錯時也要看轉換後的文字。bluemagpie 不轉。
 
 ## 5. 驗收
 - **口語稿**：merge 錯誤 0；散文改動逐條確認；每張圖都有「圖 X 中描述了」。
-- **音檔**：`manifest.json` 段數＝口語稿段數；每段秒數 ≈ 字數 ÷ 語速（差很多＝漏唸、卡住或重複）；**抽聽**開頭、一段圖描述、一段英文術語密集處。發現破音字唸錯 → 記進 `narration-style.md` 的發音清單，下一輪改口語稿寫法（例：改用同音詞）。
+- **音檔**：`manifest.json` 段數＝口語稿合併後的段數（`stats` 目前每個【標題】算一段，連續標題會比 manifest 多）；每段秒數 ≈ 字數 ÷ 估計語速（`narrate.py` 的 `CPM`，每分鐘約 260 字；差很多＝漏唸、卡住或重複）；**抽聽**開頭、一段圖描述、一段英文術語密集處。發現破音字唸錯 → 記進 `narration-style.md` 的發音清單，下一輪改寫法（例：改用同音詞）——散文改 `draft.txt`、口述改 `fills.md`，再重跑 merge；別直接改 `ch<n>.txt`（下次 merge 會蓋掉）。
 
 ## 6. 收尾
 - `progress.md` 記「audio ch<n>：口語稿完成／音檔完成（引擎、語者、長度）」。
-- 清 `tmp/<書>/audio/` 的可重建過程檔（試聽 zip、解壓暫存）；`draft.txt`／`fills.md` 可留著方便重做。回報清了什麼、留了什麼。
+- 清可重建的過程檔：`.browser/tmp/<名>/` 的下載 zip 與解壓暫存、`tmp/<書>/audio/` 的試聽暫存。`fills.md` 是手寫的、**不可重建，別清**；`draft.txt` 可留著方便重做。回報清了什麼、留了什麼。
 - **版權**：有聲版跟譯本一樣只供自己聽，不分享、不上傳公開空間。

@@ -46,15 +46,15 @@
     <div class="relative z-10 max-w-3xl mx-auto px-6 pt-8 pb-10 text-center">
       <span class="ds-badge inline-flex items-center gap-2 mb-5">
         <span class="w-1.5 h-1.5 rounded-full" style="background: var(--accent-bright); box-shadow: 0 0 8px var(--accent-bright);"></span>
-        翻譯・重點・陪讀
+        翻譯・陪讀・有聲書
       </span>
       <h1 class="text-3xl sm:text-4xl font-bold leading-[1.15] tracking-tight">
         看你的書，翻成<span class="bg-clip-text text-transparent"
               style="background-image: linear-gradient(100deg, #8e98ec, #aab1ff);">你的語言</span>
       </h1>
       <p class="text-sm mt-4 max-w-xl mx-auto leading-relaxed ds-muted">
-        看板只負責<b style="color:var(--fg);">檢視</b>——數位化、翻譯、重點整理都在對話裡用
-        <code style="color:var(--fg);">/readbot:digitize-book</code> 叫 Claude 做。
+        看板負責<b style="color:var(--fg);">檢視與管理書庫</b>——數位化／翻譯、有聲書都在對話裡用
+        <code style="color:var(--fg);">/readbot:digitize-book</code>、<code style="color:var(--fg);">/readbot:audiobook</code> 叫 Claude 做。
       </p>
     </div>
   </header>
@@ -100,7 +100,7 @@
           </div>
 
           <template v-else>
-            <!-- 資訊：語言 / 格式 / 類型 -->
+            <!-- 資訊：語言 / 格式 -->
             <div class="mb-4">
               <div class="ds-label mb-2">資訊</div>
               <div class="ds-surface p-3 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -125,7 +125,6 @@
                 <option value="">請選擇章節</option>
                 <option v-for="c in chips" :key="c" :value="c">{{ c }}</option>
               </select>
-              <span v-if="!chips.length" class="ds-muted text-sm ml-2">這個格式還沒有內容。</span>
             </div>
 
             <!-- 檢視器 -->

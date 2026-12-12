@@ -1,17 +1,13 @@
 """
 Readbot — Backend（書籍看板）
 
-掃描專案根的 book/ 當書籍清單；選一本後顯示它 output/ 底下的產物（本文、有聲書）。
-src/（原始 PDF／照片）不經 UI。電子化／翻譯產物由 digitize-book skill 寫入。
+掃書庫目錄（預設 cwd/book，可用 --book-dir 指定）當書籍清單；選一本後顯示它 output/ 底下的產物。
+src/（原始 PDF／照片）不經 UI。資料夾結構見 CLAUDE.md「資料模型」：
+  output/<語言>/ipynb/ch<n>/   本文＋images/（digitize-book 寫）
+  output/<語言>/audio/ch<n>/   口語稿＋mp3（audiobook 寫）
 
-book/<書名>/
-  src/                              ← 原始輸入（UI 不顯示）
-  config.json                       ← 每本書設定（mode/task；title/author/cover 由 skill 抽自書的前幾頁）
-  progress.md                       ← 進度（口語記錄，給 digitize-book skill 讀/寫）
-  output/cover.png                  ← 封面圖（書卡 icon；config.cover 指它）
-  output/<語言>/<格式>/ch<n>/        ← 產物本文（翻譯或數位化）；<格式>=md|ipynb，<語言> 預設 zh_tw
-
-看板做管理寫入：建書（POST，建骨架＋config/progress）、改設定（PUT config）、刪書（DELETE 整個資料夾）；**output 產物只由 digitize-book skill 寫入**。只綁 127.0.0.1、不打任何外部 API。
+看板不寫 output 產物；只做管理寫入：建書（POST，建骨架＋config/progress）、改任務（PUT config）、刪書（DELETE 整個資料夾，含 src）。
+預設只綁 127.0.0.1（--host 可改）。前端的 Vue／marked／KaTeX 等從 CDN 載入，離線時看板開不起來。
 
 執行：
     uv run python server.py                          # 書庫 = ./book
@@ -42,7 +38,6 @@ BOOK_DIR = os.environ.get("BOOK_DIR") or os.path.join(os.getcwd(), "book")
 
 # 繞過 Jinja：template_folder=None。index.html 以原始檔案透過 send_file 提供（UTF-8）。
 app = Flask(__name__, static_folder=ROOT, static_url_path="", template_folder=None)
-app.jinja_env.auto_reload = False
 # 註：不需要 CORS — 前端由本 server 同源服務。
 
 
@@ -51,6 +46,9 @@ def _safe_name(name):
     if not name or name != os.path.basename(name) or name.startswith(".") or ".." in name:
         return None
     return name
+
+
+DOC_EXT = {"ipynb": "ipynb", "audio": "txt"}  # 格式資料夾 → 該章文件副檔名（audio＝口語稿）
 
 
 def _book_path(book_id):
@@ -64,7 +62,8 @@ def _natkey(name):
 
 
 def _scan_output(book_id):
-    """掃 <book>/output → {語言: {格式: {chapters:[…]}}}（只列非空的）。"""
+    """掃 <book>/output → {語言: {格式: {chapters:[…]}}}。只列看板會顯示的格式（DOC_EXT），
+    且章資料夾裡要有同名文件（ch3/ch3.ipynb、ch3/ch3.txt）才算一章；空的格式／語言不列。"""
     base = os.path.join(_book_path(book_id), "output")
     tree = {}
     if not os.path.isdir(base):
@@ -76,13 +75,12 @@ def _scan_output(book_id):
         fmts = {}
         for fmt in sorted(os.listdir(lp)):
             fp = os.path.join(lp, fmt)
-            if not os.path.isdir(fp):
+            if fmt not in DOC_EXT or not os.path.isdir(fp):
                 continue
             chapters = []
             for entry in os.listdir(fp):
-                if not os.path.isdir(os.path.join(fp, entry)) or entry == "note":  # note＝已移除的舊筆記資料夾，略過
-                    continue
-                chapters.append(entry)  # ch1, ch2…
+                if os.path.isfile(os.path.join(fp, entry, entry + "." + DOC_EXT[fmt])):
+                    chapters.append(entry)  # ch1, ch2…
             if chapters:
                 fmts[fmt] = {"chapters": sorted(chapters, key=_natkey)}
         if fmts:
@@ -90,14 +88,12 @@ def _scan_output(book_id):
     return tree
 
 
-DEFAULT_CONFIG = {"schema_version": 1, "mode": "ipynb", "task": "translate",
-                  "title": "", "author": "", "cover": None}  # title/author/cover 由 digitize-book 從書的前幾頁抽出後填
-VALID_MODE = ("md", "ipynb")
+DEFAULT_CONFIG = {"task": "translate", "title": "", "author": "", "cover": None}  # title/author/cover 由 digitize-book 從書的前幾頁抽出後填
 VALID_TASK = ("translate", "transcribe")  # translate=翻成繁中；transcribe=原文照錄、純數位化
 
 _PROGRESS_TEMPLATE = """# {name} — 處理進度
 
-> 口語記錄即可，讓 digitize-book skill 知道進度到哪。**未提及的一律視為「未作業」。**
+> 口語記錄即可，讓各 skill 知道進度到哪。**未提及的一律視為「未作業」。**
 > 格式範例：
 >   前言: 已完成
 >   Ch1: 已做到 1.3 節，其餘未做
@@ -107,7 +103,8 @@ _PROGRESS_TEMPLATE = """# {name} — 處理進度
 
 
 def _read_config(book_id):
-    """讀 <book>/config.json；缺檔/壞檔回預設，補齊缺欄、非法值正規化回預設。"""
+    """讀 <book>/config.json；缺檔/壞檔回預設，補齊缺欄、非法值正規化回預設。
+    只保留 DEFAULT_CONFIG 的欄位——其他欄位讀時略過，PUT 寫回時會從檔案消失（要加新欄位就加進 DEFAULT_CONFIG）。"""
     cfg = dict(DEFAULT_CONFIG)
     p = os.path.join(_book_path(book_id), "config.json")
     if os.path.isfile(p):
@@ -115,11 +112,9 @@ def _read_config(book_id):
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, dict):
-                cfg.update({k: d[k] for k in ("mode", "task", "title", "author", "cover") if k in d})
+                cfg.update({k: d[k] for k in DEFAULT_CONFIG if k in d})
         except Exception:
             pass
-    if cfg.get("mode") not in VALID_MODE:
-        cfg["mode"] = DEFAULT_CONFIG["mode"]
     if cfg.get("task") not in VALID_TASK:
         cfg["task"] = DEFAULT_CONFIG["task"]
     for k in ("title", "author"):  # 自由字串，非字串就正規化成空字串
@@ -127,7 +122,6 @@ def _read_config(book_id):
             cfg[k] = ""
     if not (cfg.get("cover") is None or isinstance(cfg.get("cover"), str)):
         cfg["cover"] = None
-    cfg["schema_version"] = 1
     return cfg
 
 
@@ -211,26 +205,21 @@ def api_book(book_id):
 
 @app.route("/api/books/<book_id>/config", methods=["GET", "PUT"])
 def api_config(book_id):
-    """讀／改每本書設定：mode=md|ipynb、task=translate|transcribe。（截圖一律走 codex，舊 config 的 image_model 欄位會被略過）"""
+    """讀／改每本書設定：PUT 只接受 task=translate|transcribe。"""
     if _safe_name(book_id) is None or not os.path.isdir(_book_path(book_id)):
         return jsonify({"error": "找不到該書"}), 404
     cfg = _read_config(book_id)
     if request.method == "PUT":
         body = request.get_json(silent=True) or {}
-        if body.get("mode") in VALID_MODE:
-            cfg["mode"] = body["mode"]
         if body.get("task") in VALID_TASK:
             cfg["task"] = body["task"]
         _write_config(book_id, cfg)
     return jsonify(cfg)
 
 
-DOC_EXT = {"ipynb": "ipynb", "md": "md", "audio": "txt"}  # 格式資料夾 → 該章文件副檔名（audio＝口語稿）
-
-
 def _resolve_under_output(book_id, *parts):
     """把 parts 接到該書 output/ 下，逐段擋穿越＋用 realpath 守門。
-    **全專案唯一做路徑穿越比對的地方**——三個讀檔端點都走它，免得守門邏輯散落、補強漏一處。
+    三個 output 讀檔端點（doc／figs／output）共用這一份，免得守門邏輯散落、補強漏一處（刪書端點另有自己的檢查）。
     parts 內可含 '/'（如 api_output_file 的 relpath）；每一路徑段都必須是無穿越的單一名字。
     回 (realpath, None) 成功，或 (None, (resp, code)) 失敗。"""
     out_root = os.path.realpath(os.path.join(_book_path(book_id), "output"))
@@ -246,12 +235,12 @@ def _resolve_under_output(book_id, *parts):
 
 @app.route("/api/books/<book_id>/doc")
 def api_doc(book_id):
-    """取單一產物檔內容。query：lang、fmt(md|ipynb|audio)、ch。audio＝audiobook skill 的口語稿 <ch>.txt。"""
+    """取單一產物檔內容。query：lang、fmt(ipynb|audio)、ch。audio＝audiobook skill 的口語稿 <ch>.txt。"""
     if _safe_name(book_id) is None:
         return jsonify({"error": "找不到該書"}), 404
     lang, fmt, ch = request.args.get("lang", ""), request.args.get("fmt", ""), request.args.get("ch", "")
     if fmt not in DOC_EXT:
-        return jsonify({"error": "格式只支援 md / ipynb / audio"}), 400
+        return jsonify({"error": "格式只支援 ipynb / audio"}), 400
     ext = DOC_EXT[fmt]
     parts = [lang, fmt, ch, ch + "." + ext]
     rp, err = _resolve_under_output(book_id, *parts)
@@ -259,7 +248,7 @@ def api_doc(book_id):
         return err
     if not os.path.isfile(rp):
         return jsonify({"error": "找不到該檔"}), 404
-    mime = {"ipynb": "application/json", "md": "text/markdown", "txt": "text/plain"}[ext] + "; charset=utf-8"
+    mime = {"ipynb": "application/json", "txt": "text/plain"}[ext] + "; charset=utf-8"
     return send_file(rp, mimetype=mime)
 
 
@@ -276,8 +265,8 @@ def api_figs(book_id):
             return err
         mp3 = sorted(f for f in os.listdir(rp) if f.lower().endswith(".mp3")) if os.path.isdir(rp) else []
         return jsonify({"translated": [], "audio": mp3})
-    if fmt not in ("md", "ipynb"):
-        return jsonify({"error": "格式只支援 md / ipynb / audio"}), 400
+    if fmt != "ipynb":
+        return jsonify({"error": "格式只支援 ipynb / audio"}), 400
     parts = [lang, fmt, ch, "images"]
     rp, err = _resolve_under_output(book_id, *parts)
     if err:

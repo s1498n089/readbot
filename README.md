@@ -16,16 +16,19 @@
 
 裝好 plugin 後，第一次照這個順序走：
 
-1. **`/readbot:setup`** —— 首次備環境：裝 uv ＋ Node ＋ **Codex CLI**（並 `codex login`；裁圖／譯圖一律靠它），要做有聲書再備一台 **CDP 瀏覽器**、登入 Colab（原理見下方「為什麼要 CDP」）。
-2. **放書進 `book/<書名>/src/`**（一個 PDF，或照片 `src/ch1/*.png`）。書資料夾建議用看板「＋ 新增書」建（會一併生成 `config.json`／`progress.md`）；手動建也行（`config.json` 缺檔視同預設）。
-3. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。
-4. **`/readbot:serve`** —— 開看板（http://localhost:5050），選書看 `output/`（本文；有聲書可邊看邊聽）。
+1. **`/readbot:setup`** —— 首次備環境：
+   - 裝 uv ＋ Node。
+   - 裝 **Codex CLI** 並 `codex login`（裁圖／譯圖一律靠它）。
+   - 備一台 **CDP 瀏覽器**：有聲書要用它操作 Colab（要登入 Colab），數位化的渲染驗收也會用（原理見下方「為什麼要 CDP」）。
+2. **`/readbot:serve`** —— 開看板（http://localhost:5050），用「＋ 新增書」建書資料夾（會一併生成 `config.json`／`progress.md`）。
+3. **放書進 `book/<書名>/src/`**（一個 PDF，或逐頁照片 `src/*.jpg`）。
+4. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。做完重新整理看板就看得到。
 5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答你對章節的問題。
 6. **`/readbot:audiobook`** —— 做成有聲書：先產口語稿（照書唸，圖／程式碼／數學式改口述），再用 Colab 的 GPU 跑開源 TTS 出 mp3（要你的 Google 帳號登入 Colab）。
 
 ## 為什麼要 CDP
 
-有聲書（`audiobook`）會用 CDP 接管一台**使用者已登入**的 Chrome 去操作 Colab（上傳 notebook、跑 TTS、下載音檔）——用使用者的登入與 Colab 額度、不另外打 API；Claude 直接寫 CDP 腳本下指令。不懂 CDP？看 **[docs/cdp-基本觀念.md](docs/cdp-基本觀念.md)**。
+有聲書（`audiobook`）會用 CDP 接管一台**使用者已登入**的 Chrome 去操作 Colab（上傳 notebook、跑 TTS、下載音檔）——用使用者的登入與 Colab 額度、不另外打 API；Claude 直接寫 CDP 腳本下指令。數位化（`digitize-book`）的渲染驗收也用同一台 Chrome 打開看板檢查本文（沒有就請你自己看一眼）。不懂 CDP？看 **[docs/cdp-基本觀念.md](docs/cdp-基本觀念.md)**。
 
 ---
 
@@ -40,42 +43,41 @@
 | `skills/tutor` | 陪讀：回答使用者的章節問題（不改本文） |
 | `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 推論（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
-| `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書用） |
-| `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）唯讀看板 ＋ 設計系統 `theme.css` |
-| `templates/`、`docs/` | CDP 啟動腳本範本；plugin 教學／CDP 入門／設計系統 spec |
+| `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書、渲染驗收） |
+| `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）看板：檢視產物＋建書／改任務／刪書；設計系統 `theme.css` |
+| `templates/` | CDP 啟動腳本範本（setup 複製到使用者專案的 `.browser/`） |
+| `docs/` | plugin 製作筆記、CDP 入門、`ModernDarkDesignPrompt.xml`（看板 UI 風格的 prompt；改 UI 時參考，實際樣式以 `frontend/theme.css` 為準） |
 
 ## 資料模型
 
 ```
 book/<書>/
-  src/                              原始 PDF，或分章照片 ch1/ ch2/…（看板不顯示）
-  config.json                       每本書設定（task=翻譯/數位化 ＋ 書卡 title/author/cover；mode 為保留欄位）
+  src/                              原始 PDF，或逐頁照片 1.jpg 2.jpg…（看板不顯示）
+  config.json                       每本書設定（task=翻譯/數位化 ＋ 書卡 title/author/cover）
   progress.md                       進度（口語記錄）
   output/cover.png                  封面圖（書卡 icon，抽自書第 1 頁）
   output/zh_tw/ipynb/ch3/ch3.ipynb       本文（翻譯或數位化）
   output/zh_tw/ipynb/ch3/images/         插圖：figX-Y.png 原裁切；翻譯時另有 figX-Y.zh_tw.png 譯圖（看板可切原圖／譯圖）
-  output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3-NN.mp3 每段、ch3.mp3 整章（看板的 audio 格式可邊看邊聽）
+  output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3-NN.mp3 每段、ch3.mp3 整章、manifest.json（看板的 audio 格式可邊看邊聽）
 ```
-語言層（`zh_tw`）日後可加 `en/`、`ja/`。產物格式目前一律 `ipynb`。
+語言層：翻譯寫 `zh_tw/`；原文照錄寫原書語言（例 `zh_cn/`）。本文一律 ipynb，有聲書在 `audio/`。
 
 ### `config.json` schema
 
-每本書一份；缺檔／缺欄／非法值都安全——server 讀取時自動補預設、正規化（`_read_config`），手動編輯壞了也不會掛。**目前實際支援的值如下表**（`mode` 仍是保留欄位。截圖一律走 codex，舊書 config 裡的 `image_model` 欄位已廢除、server 讀取時略過）。
+每本書一份；缺檔／缺欄／非法值都安全——server 讀取時自動補預設、正規化（`_read_config`），手動編輯壞了也不會掛。表外的欄位 server 會略過（看板改任務時會從檔案移除）。
 
 | 欄位 | 型別 | 目前支援值 | 預設 | 誰寫入 |
 |---|---|---|---|---|
 | `task` | str | `"translate"` \| `"transcribe"` | `"translate"` | 使用者（看板或 digitize-book 對話中選） |
 | `title`／`author` | str | 自由字串 | `""` | digitize-book（抽自書的前幾頁） |
 | `cover` | str \| null | 檔名（相對 `output/`） | `null` | digitize-book（通常 `"cover.png"`） |
-| `mode` | str | 只 `"ipynb"` | `"ipynb"` | 保留欄位：UI 不開放、skill 一律 ipynb（留給未來擴充格式） |
-| `schema_version` | int | `1` | `1` | server 自動補（保留給未來遷移） |
 
 ### 個人風格檔（專案根）
 
-放在**專案根**、因人而異、已 gitignore（不隨 plugin 散布）：
+放在**專案根**、因人而異、不進版控（readbot repo 已 gitignore；裝成 plugin 用時，請在你自己專案的 `.gitignore` 加上這兩個檔和 `book/`、`tmp/`、`.browser/`）：
 
 - `tutorial-style.md` —— 你要的**陪讀教法**（`tutor` 陪讀前先讀、照它教）。
-- `narration-style.md` —— 你要的**有聲書聲音**（引擎、語者、語速、發音修正清單；`audiobook` 先讀）。
+- `narration-style.md` —— 你要的**有聲書聲音**（引擎、語者、發音修正清單；`audiobook` 先讀）。
 
 **沒有時 skill 會先問你**「想怎麼被陪讀／有聲書要什麼聲音」，再照你說的做（可順手幫你存成該檔，之後不必再問）。
 
@@ -96,7 +98,7 @@ claude --plugin-dir ./         # 以 plugin 形式載入 skills（/readbot:<skil
 uv run --project <readbot 根> python <readbot 根>/server.py --book-dir <書庫目錄>
 ```
 
-（Windows 路徑用反斜線 `C:\…\readbot` 或正斜線皆可——PowerShell 兩者都接受。）
+（Windows 路徑：PowerShell 用反斜線 `C:\…\readbot` 或正斜線皆可；Git Bash 請用正斜線或加引號。）
 
 `server.py` 的參數：
 
@@ -109,4 +111,4 @@ uv run --project <readbot 根> python <readbot 根>/server.py --book-dir <書庫
 
 （平常用 `/readbot:serve` 開看板即可，這段是要手動跑或除錯時用。）
 
-製作機制與踩坑見 **[docs/plugin-tutorial.md](docs/plugin-tutorial.md)**。
+plugin 的製作機制、發版流程與踩坑見 **[docs/plugin-tutorial.md](docs/plugin-tutorial.md)**。

@@ -20,18 +20,15 @@ book/
 # Claude Code 本機設定/狀態（skills 在 skills/，.claude 不屬於 plugin，不進版控）
 .claude/
 
-# 使用者本機的瀏覽器登入態（CDP Chrome profile / 輸出 / 啟動腳本）——機密、機器專屬，絕不進版控。
-# setup 會在「使用者專案」底下建這個資料夾；登入只存在使用者端。CDP 是讀書機器人接「線上文件」的核心管道。
-# Claude 臨場寫的 CDP 腳本也放這裡（.browser/tmp/），不用 Playwright、不進版控。
+# 瀏覽器相關（setup 建在使用者專案底下）：CDP Chrome 的登入態 profile、啟動腳本、
+# Claude 臨場寫的 CDP 腳本與下載暫存（.browser/tmp/）——機密、機器專屬，絕不進版控。
 .browser/
 
 # 過程性暫存夾（讀寫 JSON / dump 等中間檔寫這、用完清掉，不進版控）
 tmp/
 
 # 使用者個人化的風格檔（因人而異、不隨 plugin 散布）：
-#   note-style.md＝（已停用：筆記功能已移除，留著避免舊檔被誤加）；tutorial-style.md＝陪讀教法（tutor 陪讀前讀）；
-#   narration-style.md＝有聲書的聲音／引擎／語速（audiobook 讀）
-note-style.md
+#   tutorial-style.md＝陪讀教法（tutor 讀）；narration-style.md＝有聲書的引擎／語者／發音修正（audiobook 讀）
 tutorial-style.md
 narration-style.md
 
