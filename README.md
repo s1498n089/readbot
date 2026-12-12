@@ -57,7 +57,7 @@ book/<書>/
   progress.md                       進度（口語記錄）
   output/cover.png                  封面圖（書卡 icon，抽自書第 1 頁）
   output/zh_tw/ipynb/ch3/ch3.ipynb       本文（翻譯或數位化）
-  output/zh_tw/ipynb/ch3/images/         插圖：figX-Y.png 原裁切；翻譯時另有 figX-Y.zh_tw.png 譯圖（看板可切原圖／譯圖）
+  output/zh_tw/ipynb/ch3/images/         插圖：figX-Y.png 原裁切；翻譯時，圖內有文字的說明圖另有 figX-Y.zh_tw.png 譯圖（截圖、照片不做；看板可切原圖／譯圖）
   output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3-NN.mp3 每段、ch3.mp3 整章、manifest.json（看板的 audio 格式可邊看邊聽）
 ```
 語言層：翻譯寫 `zh_tw/`；原文照錄寫原書語言（例 `zh_cn/`）。本文一律 ipynb，有聲書在 `audio/`。
