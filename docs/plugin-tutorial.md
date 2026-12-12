@@ -54,7 +54,7 @@ description: 何時用這個 skill（觸發情境、口語說法、失敗情境�
 
 serve 的啟動指令就是這樣組的：
 ```bash
-uv run --project "<PLUGIN_DIR>" python "<PLUGIN_DIR>/server.py" --book-dir "$(pwd)/book"
+uv run --project "<PLUGIN_DIR>" python "<PLUGIN_DIR>/server.py" --book-dir "$(pwd)/book" --host 0.0.0.0 --port 5050
 ```
 
 ## 4. 程式在 plugin、資料在使用者專案

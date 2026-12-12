@@ -7,7 +7,12 @@
 
 組成：
 - plugin manifest（`.claude-plugin/`，repo 自己當 marketplace）。
-- 五個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題，不改本文）、`audiobook`（有聲書：本文→口語稿 txt→Colab 上跑開源 TTS 出 mp3）、`serve`（開看板）、`setup`（裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器）。
+- 五個 skill：
+  - `digitize-book`：核心，數位化／翻譯。
+  - `tutor`：陪讀，回答使用者的章節問題，不改本文。
+  - `audiobook`：有聲書，本文 → 口語稿 txt → Colab 上跑開源 TTS 出 mp3。
+  - `serve`：開看板。
+  - `setup`：裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器。
 - **看板**：Flask（`server.py`）+ Vue 3 CDN（`index.html`／`frontend/`），掃 `book/` 當清單、顯示 `output/`（本文；有聲書的口語稿＋播放器）；另有建書／改任務／刪書的管理寫入。
 - **截圖一律 codex**：digitize-book 的裁切／譯圖只走本機 Codex CLI（`codex exec`＋Pillow，見 `skills/digitize-book/figure-codex.md`）。
 - CDP 瀏覽器（9222）：要操作瀏覽器（audiobook 的 Colab、看板渲染驗收）一律由 Claude **臨場寫 CDP 腳本**（Node 22+ 內建 WebSocket），腳本放 `.browser/tmp/`（gitignored）；**不用 Playwright**（觀念見 `docs/cdp-基本觀念.md`）。
@@ -38,7 +43,10 @@ uv run python server.py     # 看板 → http://localhost:5050（讀 ./book）
 
 `server.py` 的完整參數（`--book-dir`／`--port`／`--reload`／`--host`、環境變數）與「cwd 不在 repo 根時」的跑法 → 見 **[README](README.md)** 的「開發者：直接在 repo 跑」。
 
-改後端的驗法（沒有測試套件）：① `import server` 擋語法／import 錯；② 對著 `--reload` 的 server 打真端點做往返（用臨時 `--book-dir`、測完清掉、不碰真資料）。
+改後端的驗法（沒有測試套件）：
+1. `import server`：擋語法／import 錯。
+2. 對著 `--reload` 的 server 打真端點做往返：用臨時 `--book-dir`、測完清掉、不碰真資料。
+
 Lint/format：`uv run ruff format .`、`uv run ruff check --fix .`（手動跑）。
 
 ## 操作慣例
@@ -53,7 +61,7 @@ Lint/format：`uv run ruff format .`、`uv run ruff check --fix .`（手動跑�
 - `server.py` 開頭強制 stdout/stderr 為 UTF-8（避免 Windows cp950 `UnicodeEncodeError`），勿移除。
 - 看板**不碰 output 內容**：產物（翻譯/數位化本文、插圖、有聲書）一律由 skill 寫；server 只做管理寫入——建書骨架（POST）、改 config（PUT）、刪書（DELETE），**不寫任何 output 產物**。
 - Jinja 停用（`template_folder=None`），`index.html` 以 `send_file` 原始檔服務；勿改成 template 渲染。
-- `static_folder=ROOT, static_url_path=''` 把整個 plugin 目錄透過 HTTP 服務；靠「預設只綁 127.0.0.1 + 無 CORS」緩解（已知取捨；`--host` 改綁區網時這層保護就沒了）。
+- `static_folder=ROOT, static_url_path=''` 把整個 plugin 目錄透過 HTTP 服務（在 repo 內開發時連 `book/` 都在裡面），建／改／刪書端點也沒有認證。server 預設只綁 127.0.0.1，但 serve skill 為了讓手機能看會加 `--host 0.0.0.0`，同一個 Wi-Fi 的裝置都碰得到——已知取捨。
 - 三個 output 讀檔端點（doc／figs／output）的路徑穿越守門集中在 `_resolve_under_output()`（逐段驗名＋realpath）；刪書端點另有自己的 realpath 檢查；book_id 用 `_safe_name`。書庫用 `--book-dir`／`BOOK_DIR`，預設 `cwd/book`；前端靜態檔永遠從 plugin 目錄（`ROOT`）服務。
 - skill 要跑包內程式 → 用 skill 的「Base directory」推 plugin 根（`<base>/../..`），**勿**靠 `$CLAUDE_PLUGIN_ROOT`／cwd（見 `docs/plugin-tutorial.md`）。
 

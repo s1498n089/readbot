@@ -20,7 +20,7 @@
    - 裝 uv ＋ Node。
    - 裝 **Codex CLI** 並 `codex login`（裁圖／譯圖一律靠它）。
    - 備一台 **CDP 瀏覽器**：有聲書要用它操作 Colab（要登入 Colab），數位化的渲染驗收也會用（原理見下方「為什麼要 CDP」）。
-2. **`/readbot:serve`** —— 開看板（http://localhost:5050），用「＋ 新增書」建書資料夾（會一併生成 `config.json`／`progress.md`）。
+2. **`/readbot:serve`** —— 開看板（http://localhost:5050；同一個 Wi-Fi 的手機也能看），用「＋ 新增書」建書資料夾（會一併生成 `config.json`／`progress.md`）。
 3. **放書進 `book/<書名>/src/`**（一個 PDF，或逐頁照片 `src/*.jpg`）。
 4. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。做完重新整理看板就看得到。
 5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答你對章節的問題。
@@ -107,7 +107,7 @@ uv run --project <readbot 根> python <readbot 根>/server.py --book-dir <書庫
 | `--book-dir` | 書庫目錄（其下一本書一個資料夾） | `<cwd>/book`；也可用 `BOOK_DIR` 環境變數 |
 | `--port` | 服務 port | `5050`；也可用 `PORT` 環境變數（預設避開 macOS AirPlay 佔用的 5000） |
 | `--reload` | 開發用：改 `server.py` 存檔就自動重啟 | 關閉 |
-| `--host` | 綁定位址 | `127.0.0.1`（只本機）；設 `0.0.0.0` 讓同區網／手機連——⚠️ 會把整個 plugin 目錄與無認證的管理端點暴露給區網，只在信任的網路用 |
+| `--host` | 綁定位址 | `127.0.0.1`（只本機）。設 `0.0.0.0` 讓同區網／手機連（`/readbot:serve` 預設就這樣開）——⚠️ 會把整個 plugin 目錄與無認證的管理端點暴露給區網，只在信任的網路用 |
 
 （平常用 `/readbot:serve` 開看板即可，這段是要手動跑或除錯時用。）
 
