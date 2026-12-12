@@ -1,10 +1,10 @@
-# Codex 版截圖操作（image_model=codex，預設）
+# 截圖操作（Codex）
 
-> `digitize-book` §5「截圖」的 **image_model=codex 分支**——用 **Codex CLI**（`codex exec`）在**本機**直接讀圖、跑 Python(Pillow)、寫圖。**不經瀏覽器、不經 CDP、不經 ChatGPT UI**，所以沒有「上傳／等渲染／收圖／對話卡死」那套；也因為一律在原圖上 **PIL 裁切／疊字（不重繪）**，照片、精確 code、勾勾、數據曲線都**像素級忠實**——這是它比 chatgpt 分支更適合「忠實數位化」的原因。
+> `digitize-book` §5「截圖」的做法——用 **Codex CLI**（`codex exec`）在**本機**直接讀圖、跑 Python(Pillow)、寫圖。**不經瀏覽器、不經 CDP**；也因為一律在原圖上 **PIL 裁切／疊字（不重繪）**，照片、精確 code、勾勾、數據曲線都**像素級忠實**——這正是「忠實數位化」要的。
 > **共用的部分不在這裡、在主 `SKILL.md §5`**：裁切的 4 條合格標準、§5B 回讀驗收、§5C 的「要不要生／命名／文字專項驗收」。本檔只講「怎麼驅動 codex」。文中 `§5`／`§5B`／`§5C` 指主 SKILL.md 的對應節；`<PLUGIN_DIR>` 是主 §0 推出的 plugin 根。
 
 ## 前提
-- **開工前自檢**（續作／中段接手不一定走過 §1，所以真要跑前這裡再檢一次）：`command -v codex`＋`codex login status` 都要過——**缺或沒登入就停下報錯**，請使用者裝 Codex CLI＋`codex login`，或把 `image_model` 改成 `chatgpt`。**有 uv**（Pillow 在 plugin venv、`uv sync` 就有）。
+- **開工前自檢**（續作／中段接手不一定走過 §1，所以真要跑前這裡再檢一次）：`command -v codex`＋`codex login status` 都要過——**缺或沒登入就停下報錯**，請使用者跑 `/readbot:setup` 裝 Codex CLI 並登入（`codex login`）。**有 uv**（Pillow 在 plugin venv、`uv sync` 就有）。
 
 ## 怎麼驅動 codex（裁切、生譯圖共用）
 一張圖 = 一次 `codex exec`。用 **Bash** 跑（前景、`timeout` 給大一點，`max` reasoning 一張常要 1~5 分鐘；或 `run_in_background`）：
@@ -13,7 +13,7 @@ codex exec -m gpt-5.6-sol -c model_reasoning_effort="max" --sandbox danger-full-
 ```
 - **`-m` 模型／`-c model_reasoning_effort`**：依 codex 當前可用模型與使用者偏好（上面是目前用的組合）。
 - **`--sandbox danger-full-access`**：給 codex **完整讀寫檔案系統**的權限——它才能直接讀輸入圖、把成品寫到 `images/`。這是刻意授權（也是它快的原因）；指令裡把輸入／輸出路徑講明確，codex 就只動那些檔。
-- **輸入／輸出都在 `<指令>` 裡給絕對路徑**：codex 直接讀本機輸入圖、把成品寫到你指定的絕對路徑（**省掉 chatgpt 分支的下載＋收圖**）。輸出直接指向 `book/<書>/…/images/`。
+- **輸入／輸出都在 `<指令>` 裡給絕對路徑**：codex 直接讀本機輸入圖、把成品寫到你指定的絕對路徑。輸出直接指向 `book/<書>/…/images/`。
 - **codex 自己會**：讀圖判斷座標、用 `uv run --project "<PLUGIN_DIR>" python` 跑 Pillow、`ImageChops` 逐像素自驗、必要時迭代修——不用手把手教，指令把「目標＋忠實要求＋用 Pillow＋用 uv＋輸出路徑」講清楚即可。
 - 🔑 **叮嚀它「腳本寫到 `tmp/`（相對 workdir、符合主 §0 的 `tmp/` 慣例）、別留在專案根」**：codex 的 workdir 是**使用者的專案根**（dev 時＝repo 根、安裝後＝使用者專案），不講它可能把臨時 `.py` 留在根污染。指令明寫相對 `tmp/` 就會乖乖落那（實測有效）；這些腳本的清理見下方「收尾」段（主 §8 清的是 `tmp/<書>/pages/` 頁圖、不含這些腳本）。
 - **輸出很長（幾十 KB）會被存成檔**：讀結尾即可（它會印成品絕對路徑與尺寸）。
@@ -32,5 +32,5 @@ codex exec -m gpt-5.6-sol -c model_reasoning_effort="max" --sandbox danger-full-
 - 收成＝codex 已直接寫出 `figX-Y.<語言碼>.png`——直接接主 §5C 的**文字專項驗收**（每張都做）。
 
 ## 並行 / 收尾
-- **並行：一張一次 `codex exec`，要多做就同時開多個（`run_in_background`）、各自獨立的輸入圖與輸出路徑**——**開到你還驗收得過來的量**（本機程序、沒有 chatgpt 分頁那種硬限制；一次 3~5 個是順手範圍）。**但別在單一呼叫裡塞多張**（那是另一回事、效果差，別賭）。**背景 shell 被中止≠工作停了**：逾時／teardown 時外部 CLI 子程序**會繼續跑到完**——批次看似中斷、產物不齊時先**確認程序死了沒＋輪詢產物**、別急著重跑（會跟還在跑的那批搶同一輸出路徑）。
+- **並行：一張一次 `codex exec`，要多做就同時開多個（`run_in_background`）、各自獨立的輸入圖與輸出路徑**——**開到你還驗收得過來的量**（本機程序；一次 3~5 個是順手範圍）。**但別在單一呼叫裡塞多張**（那是另一回事、效果差，別賭）。**背景 shell 被中止≠工作停了**：逾時／teardown 時外部 CLI 子程序**會繼續跑到完**——批次看似中斷、產物不齊時先**確認程序死了沒＋輪詢產物**、別急著重跑（會跟還在跑的那批搶同一輸出路徑）。
 - **收尾**：清掉 `tmp/` 底下 codex 留的裁切／疊字腳本——**可重建、自己判斷清、清完回報清了什麼／留了什麼**（同主 §8，不必逐項問）。⚠️ **`tmp/` 根是跨書共用的**：codex 的 workdir＝專案根，不管處理哪本書、腳本都堆這層、還會**跨書撞名**（每本書都有 `figN-M`、腳本名長一樣）——**清前先分辨哪些屬本次作業**（看時間戳、或讀腳本內容看它寫往哪個 `book/<書>/` 路徑），光看檔名分不出、整層清會誤刪別本書或進行中作業的檔。最後確認 **專案根乾淨**（codex 偶爾會在根留 `.py`，`git status` 掃一下）。

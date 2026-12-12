@@ -1,10 +1,9 @@
 @echo off
 rem ===================================================================
-rem  Launch a real Chrome with remote-debugging-port 9222 so the
-rem  Playwright MCP can take it over via CDP. Just run this once.
-rem  After it opens: log in to chatgpt.com in that Chrome window and keep
-rem  it open. No need to restart Claude Code: the Playwright MCP attaches
-rem  on first use (if the first call after relaunching Chrome fails, retry once).
+rem  Launch a real Chrome with remote-debugging-port 9222 so Claude can
+rem  drive it via CDP (e.g. Colab for audiobook TTS). Just run this once.
+rem  After it opens: log in to the site you need (e.g. colab.research.google.com)
+rem  in that Chrome window and keep it open. No need to restart Claude Code.
 rem  Login is kept in the sibling .chrome_cdp profile (gitignored),
 rem  so you only log in once.
 rem  -- This is a template: setup copies it into YOUR project's .browser/.
@@ -28,8 +27,8 @@ start "" "%CHROME%" --remote-debugging-port=9222 --user-data-dir="%PROFILE%"
 echo [ok] Chrome launched with CDP debug port 9222
 echo      profile: %PROFILE%
 echo.
-echo  Next: log in to chatgpt.com in that Chrome window and keep it open.
-echo        No need to restart Claude Code - the MCP attaches on first use.
+echo  Next: log in to the site you need (e.g. colab.research.google.com)
+echo        in that Chrome window and keep it open.
 rem  Use ping instead of timeout: timeout fails when stdin is redirected
 rem  (e.g. launched non-interactively via cmd //c).
 ping -n 5 127.0.0.1 >nul

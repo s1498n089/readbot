@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套件管理器（macOS Homebrew / Windows Scoop）裝 uv 與 Node（nvm，Node 24 LTS）→ uv sync → 備 CDP 瀏覽器（複製啟動腳本、登入要操作的網站）→ 預核准瀏覽器自動化工具（免每次跳權限框）。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 環境準備 / 配置環境 / 把環境裝好 / 第一次使用要準備什麼 / 我要開始用 / 怎麼開始 / 怎麼跑起來 / 準備 CDP 環境 / setup / install」；以及遇到「缺 uv / 沒裝 uv / 缺 Node 或 npx / uv sync 失敗 / MCP 連不到瀏覽器 / serve 提示缺工具」等狀況時，也觸發本 skill。
+description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套件管理器（macOS Homebrew / Windows Scoop）裝 uv 與 Node（nvm，Node 24 LTS）→ uv sync → 裝 Codex CLI 並登入（截圖必備）→ 備 CDP 瀏覽器（選配：有聲書在 Colab 推論用；複製啟動腳本、登入要操作的網站）→ 預核准常用指令（免每次跳權限框）。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 環境準備 / 配置環境 / 把環境裝好 / 第一次使用要準備什麼 / 我要開始用 / 怎麼開始 / 怎麼跑起來 / 準備 CDP 環境 / 裝 codex / setup / install」；以及遇到「缺 uv / 沒裝 uv / 缺 Node 或 npx / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器 / serve 提示缺工具」等狀況時，也觸發本 skill。
 ---
 
 # setup
@@ -9,9 +9,8 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
 
 > 要備的環境：
 > - **看板**（`/readbot:serve`）：只需要 **uv** 與專案相依（步驟 3b、4）。
-> - **截圖**：依書的 `image_model` 分兩條——**`codex`（預設）**只需本機有 Codex CLI 並登入（見下方「🔎 檢查 codex」）；**`chatgpt`** 才需要 CDP 瀏覽器＋Playwright MCP（步驟 3c、5、6）接管一台**已登入**的 Chrome 操作 ChatGPT（MCP 已宣告在 `.mcp.json`、隨安裝自動註冊）。
->
-> 🔎 **檢查 codex（不代裝、只檢查＋提醒）**：跑 `command -v codex`＋`codex login status`。有且已登入→好；**缺或沒登入→提醒使用者**——預設的 codex 截圖分支需自己裝 Codex CLI 並 `codex login`（本 skill 不代裝），或把書的 `image_model` 設成 `chatgpt`、改走下面步驟 5、6 的 CDP。
+> - **截圖**（`/readbot:digitize-book`）：**一定要 Codex CLI＋登入**（步驟 5）——裁切、譯圖一律由本機 `codex exec` 跑 Python(Pillow)，沒有它就不能截圖。
+> - **有聲書**（`/readbot:audiobook`，選配）：Node（跑 CDP 腳本）＋ **CDP 瀏覽器**（步驟 3c、6）——用 CDP 接管一台使用者已登入的 Chrome 去操作 Colab 跑 TTS 推論。
 
 ## 步驟
 
@@ -47,8 +46,8 @@ description: 安裝/設定 Readbot（讀書機器人）的執行環境：經套�
 
 **3b. uv**（看板必備）：`uv --version` 有 → 跳過；否則 `brew install uv`／`scoop install uv`（Linux：`curl -LsSf https://astral.sh/uv/install.sh | sh`）。macOS Apple Silicon 若由 Claude 跑，`brew` 要用完整路徑 `/opt/homebrew/bin/brew`（見 3a 註）。
 
-**3c. Node（用 nvm 裝 Node 24 LTS）**——瀏覽器自動化（Playwright MCP，`digitize-book` 截圖會用）要跑 `npx`，所以需要 Node。
-`node --version` 與 `npx --version` 都有且 Node ≥ 20 → 跳過（已夠用，不必硬升到 24）；**沒有 Node 時才裝**，裝就裝 24 LTS、用 nvm（依 OS）：
+**3c. Node（用 nvm 裝 Node 24 LTS）**——渲染驗收、有聲書的 CDP 腳本（`node …`）都要 Node；`.mcp.json` 內建的 Playwright MCP 也靠 `npx` 啟動。
+`node --version` 與 `npx --version` 都有且 Node ≥ 22（內建 WebSocket，CDP 腳本要用）→ 跳過；**沒有 Node 時才裝**，裝就裝 24 LTS、用 nvm（依 OS）：
 - **Windows**（Scoop 裝 nvm-windows）：
   ```powershell
   scoop install nvm
@@ -84,8 +83,24 @@ uv sync --project "<PLUGIN_DIR>"
 ```
 做完這步就能跑 `/readbot:serve` 開看板了。
 
-### 5. 備 CDP 瀏覽器（`image_model=chatgpt` 才需要）
-（**只有 `image_model=chatgpt` 才做這步、預設的 codex 分支跳過。**）plugin **內建的 Playwright MCP**（`.mcp.json` 隨安裝自動註冊）透過 CDP 接管一台**使用者已登入**的 Chrome，`chatgpt` 分支用它操作 ChatGPT 裁圖／生譯圖。MCP 不用另外建，但那台 Chrome 要本機備好：
+### 5. 裝 Codex CLI 並登入（截圖必備）
+`digitize-book` 的裁切與譯圖**一律**交給本機 Codex CLI（`codex exec` 讀圖、跑 Pillow、寫圖；做法見 `skills/digitize-book/figure-codex.md`）。
+1. **檢查**：`command -v codex && codex --version`。有 → 跳到 3 檢查登入。
+2. **安裝**（擇一；官方說明見 github.com/openai/codex，徵得同意再跑）：
+   - **macOS**：`brew install --cask codex`（Apple Silicon 由 Claude 跑時用 `/opt/homebrew/bin/brew`）。
+   - **Windows**（PowerShell，官方安裝腳本；裝在 `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`）：
+     ```powershell
+     powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
+     ```
+   - **Linux**：`curl -fsSL https://chatgpt.com/codex/install.sh | sh`
+   - 已有 Node 也可：`npm install -g @openai/codex`
+
+   裝完**新開的 shell** 才吃得到 PATH；同一個 session 內先用完整路徑確認 `codex --version`。
+3. **登入（只有使用者能做）**：請使用者自己跑 `codex login`（可在 Claude Code 輸入 `! codex login`；或執行 `codex` 後選 **Sign in with ChatGPT**），會開瀏覽器用 ChatGPT 帳號登入。完成後 `codex login status` 要顯示已登入。
+4. 回報 codex 版本與登入狀態。**沒裝好或沒登入就明講「截圖做不了」**，別讓後面的 digitize-book 跑到一半才發現。
+
+### 6. 備 CDP 瀏覽器（選配：有聲書在 Colab 推論用）
+`audiobook` 用 CDP 接管一台**使用者已登入**的 Chrome 去操作 Colab（上傳 notebook、執行、下載音檔）；Claude 直接寫 CDP 腳本下指令，不必另外裝東西，但那台 Chrome 要本機備好：
 
 1. **把啟動腳本放進「使用者專案」的 `.browser/`**（登入態是使用者資產、不放 plugin 內）：
    ```bash
@@ -95,7 +110,7 @@ uv sync --project "<PLUGIN_DIR>"
    ```
    提醒使用者把 `.browser/` 加進自己專案的 `.gitignore`（裡面有登入態）。
 
-   ⚠️ **`.browser/` 已經有腳本時別直接跳過，先跟 template 比對**——這份是「複製一次就分家」的個人副本，template 之後改版它不會自動跟上，會一直印過期的指示（實際踩過：舊副本仍寫「登入後要重啟 Claude Code」，但下面步驟 4 早就不需要了）：
+   ⚠️ **`.browser/` 已經有腳本時別直接跳過，先跟 template 比對**——這份是「複製一次就分家」的個人副本，template 之後改版它不會自動跟上，會一直印過期的指示：
    ```bash
    diff "<PLUGIN_DIR>/templates/launch-chrome-cdp.bat" "$(pwd)/.browser/launch-chrome-cdp.bat"   # Windows（.sh 同理）
    ```
@@ -104,13 +119,12 @@ uv sync --project "<PLUGIN_DIR>"
 2. **由「Claude」幫使用者啟動那台 Chrome**（不必使用者手動雙擊——Claude 跑腳本＝等同人親手雙擊）：
    - Windows：`cmd //c "$(pwd)/.browser/launch-chrome-cdp.bat"`
    - macOS／Linux：`bash "$(pwd)/.browser/launch-chrome-cdp.sh"`
-   會開出一台帶 9222 埠的 Chrome（背景、不阻塞）。
-3. **唯一需要「使用者」親手做的事：在那台 Chrome 登入 ChatGPT**（裁圖／生譯圖用）。登入無法自動化、只有真人能做；登一次就好，profile 會記住、下次免登。
-4. 使用者登入後**即可直接用，不必重啟 Claude Code**（MCP 是用到瀏覽器工具時才連 CDP，Chrome 後開也接得上）。換 port 就設環境變數 `PLAYWRIGHT_CDP_URL`。
-   - Windows 上裸 `npx` 可直接用；萬一某些 Windows 環境 MCP 因 `npx` 解析不到（找不到 `npx.cmd`）起不來：把 `.mcp.json` 的 `"command"` 改成 `"cmd"`、`"args"` 開頭插 `"/c", "npx"`（其餘不動；預設裸 `npx` 是為了跨平台）。
+   會開出一台帶 9222 埠的 Chrome（背景、不阻塞）。確認 `curl -s http://127.0.0.1:9222/json/version` 有回應。
+3. **唯一需要「使用者」親手做的事：在那台 Chrome 登入要操作的網站**（有聲書＝有 Colab 額度的 Google 帳號）。登入無法自動化、只有真人能做；Claude 可以幫忙打開登入頁，但**不碰帳密**。登一次就好，profile 會記住、下次免登。
+4. 登入後即可直接用，不必重啟 Claude Code。換 port 就改啟動參數，並設環境變數 `CDP_URL`（CDP 腳本）／`PLAYWRIGHT_CDP_URL`（內建 Playwright MCP）。
 
-### 6. 預核准瀏覽器自動化工具（免每次跳權限框）
-之後的功能會用到 plugin 內建的 playwright MCP 工具（navigate/click/type/upload…），預設**每個動作都會問一次權限**，一次流程十幾、二十框很煩。**徵得使用者同意後**，把這些工具預先核准。
+### 7. 預核准常用指令（免每次跳權限框）
+流程會反覆跑 `uv run`、`codex exec`、`node` 等指令，預設**每次都會問權限**，一次流程十幾、二十框很煩。**徵得使用者同意後**，把這些預先核准。
 
 > ⚠️ 這步會**修改使用者專案的 `.claude/settings.local.json`**（本機級、Claude Code 預設 gitignore、不進使用者專案的版控）。動手前先講清楚、徵得同意；用「合併」不覆蓋。
 
@@ -125,24 +139,20 @@ if os.path.isfile(p):
     try: cfg = json.load(open(p, encoding="utf-8"))
     except Exception: cfg = {}
 perms = cfg.setdefault("permissions", {})
-allow = perms.setdefault("allow", []); ask = perms.setdefault("ask", [])
-for x in ["mcp__plugin_readbot_playwright",
-          "Bash(uv run:*)", "Bash(uv sync:*)", "Bash(curl:*)", "Bash(mkdir:*)", "Bash(ls:*)", "Bash(cmd:*)", "Bash(bash:*)",
+allow = perms.setdefault("allow", [])
+for x in ["Bash(uv run:*)", "Bash(uv sync:*)", "Bash(codex exec:*)", "Bash(codex login status)", "Bash(node:*)",
+          "Bash(curl:*)", "Bash(mkdir:*)", "Bash(ls:*)", "Bash(cmd:*)", "Bash(bash:*)",
           "Write(book/**)", "Edit(book/**)", "Read(book/**)", "Write(tmp/**)", "Edit(tmp/**)", "Read(tmp/**)"]:
     if x not in allow: allow.append(x)
-for x in ["mcp__plugin_readbot_playwright__browser_run_code_unsafe"]:
-    if x not in ask: ask.append(x)
 tmp = p + ".tmp"; json.dump(cfg, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2); os.replace(tmp, p)
 print("[ok] merged permissions into", p)
 PY
 ```
-- **allow `mcp__plugin_readbot_playwright`**：授**整個內建 playwright server**（官方明確支援、跨版本最穩、涵蓋所有 `browser_` 工具；`<plugin>` 是 `readbot`）。
-- **ask `…__browser_run_code_unsafe`**：任意執行碼維持「每次問」——`ask` 優先級高於 `allow`，會蓋過整包 allow，不會被誤放行。
-- 順帶預核准流程實際會用到的 Bash 指令：`uv run`／`uv sync`（跑 server/腳本）、`curl`（探 CDP 埠）、`mkdir`（建暫存夾）、`ls`（列檔）、`cmd`／`bash`（啟動 Chrome 腳本：Windows 用 `cmd` 跑 `.bat`、macOS／Linux 用 `bash` 跑 `.sh`），以及 `Write/Edit/Read(book/** 與 tmp/**)`（讀寫書庫產物與過程檔）。**破壞性的 `rm`／`taskkill` 刻意不放行**，每次問過再做。
+- `uv run`／`uv sync`（跑 server／腳本）、`codex exec`（截圖）、`codex login status`（自檢）、`node`（渲染驗收、CDP 腳本）、`curl`（探 CDP 埠）、`mkdir`（建暫存夾）、`ls`（列檔）、`cmd`／`bash`（啟動 Chrome 腳本：Windows 用 `cmd` 跑 `.bat`、macOS／Linux 用 `bash` 跑 `.sh`），以及 `Write/Edit/Read(book/** 與 tmp/**)`（讀寫書庫產物與過程檔）。**破壞性的 `rm`／`taskkill` 刻意不放行**，每次問過再做。
 - 設定在**新 session 才生效**（這個 session 內若還會問，重啟／`/reload-plugins` 後就不會了）。
-- 註：工具識別名是 `mcp__plugin_<plugin>_<server>__<tool>`（plugin-provided MCP 的命名，見 plugin-tutorial §4.5）——和「專案級 `.mcp.json`」的 `mcp__<server>__…` 不同，別把那個寫進來。
 
-### 7. 回報
+### 8. 回報
 環境就緒。接著可：
 - `/readbot:serve` —— 開看板檢視／新增／編輯／刪除項目。
-- `/readbot:digitize-book` —— 數位化／翻譯書籍；截圖依書的 `image_model`：預設 `codex` 用本機 codex（見開頭「🔎 檢查 codex」）、`chatgpt` 才用步驟 5、6 的 CDP 與工具權限。
+- `/readbot:digitize-book` —— 數位化／翻譯書籍（截圖用本機 codex，見步驟 5）。
+- `/readbot:audiobook` —— 把做好的章節做成有聲書（Colab 推論要步驟 6 的 CDP 瀏覽器）。

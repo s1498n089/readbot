@@ -16,7 +16,7 @@
 
 裝好 plugin 後，第一次照這個順序走：
 
-1. **`/readbot:setup`** —— 首次備環境：裝 uv ＋ Node，並備好一台 **CDP 瀏覽器**、登入 ChatGPT（裁圖／生譯圖要用，原理見下方「為什麼要 CDP」）。
+1. **`/readbot:setup`** —— 首次備環境：裝 uv ＋ Node ＋ **Codex CLI**（並 `codex login`；裁圖／譯圖一律靠它），要做有聲書再備一台 **CDP 瀏覽器**、登入 Colab（原理見下方「為什麼要 CDP」）。
 2. **放書進 `book/<書名>/src/`**（一個 PDF，或照片 `src/ch1/*.png`）。書資料夾建議用看板「＋ 新增書」建（會一併生成 `config.json`／`progress.md`）；手動建也行（`config.json` 缺檔視同預設）。
 3. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。
 4. **`/readbot:serve`** —— 開看板（http://localhost:5050），選書看 `output/`（本文／筆記兩檢視）。
@@ -25,7 +25,7 @@
 
 ## 為什麼要 CDP
 
-讀書機器人會用 CDP 接管一台**使用者已登入**的 Chrome 去操作 ChatGPT（裁圖／生譯圖）——用使用者的登入、不另外打 API。透過內建 Playwright MCP 連這台 Chrome。不懂 CDP？看 **[docs/cdp-基本觀念.md](docs/cdp-基本觀念.md)**。
+有聲書（`audiobook`）會用 CDP 接管一台**使用者已登入**的 Chrome 去操作 Colab（上傳 notebook、跑 TTS、下載音檔）——用使用者的登入與 Colab 額度、不另外打 API；Claude 直接寫 CDP 腳本下指令。不懂 CDP？看 **[docs/cdp-基本觀念.md](docs/cdp-基本觀念.md)**。
 
 ---
 
@@ -40,7 +40,7 @@
 | `skills/tutor` | 陪讀：回答使用者的章節問題、把學到的重點增補進該章筆記（只增補、不改本文） |
 | `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 推論（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
-| `skills/setup` | 裝環境：uv ＋ Node ＋ **CDP 瀏覽器**（ChatGPT 截圖用） |
+| `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書用） |
 | `.mcp.json` | 內建 Playwright MCP（CDP 接管 9222 的 Chrome），隨安裝自動註冊 |
 | `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）唯讀看板 ＋ 設計系統 `theme.css` |
 | `templates/`、`docs/` | CDP 啟動腳本範本；plugin 教學／CDP 入門／設計系統 spec |
@@ -50,7 +50,7 @@
 ```
 book/<書>/
   src/                              原始 PDF，或分章照片 ch1/ ch2/…（看板不顯示）
-  config.json                       每本書設定（task=翻譯/數位化、image_model=截圖做法 codex/chatgpt ＋ 書卡 title/author/cover；mode 為保留欄位）
+  config.json                       每本書設定（task=翻譯/數位化 ＋ 書卡 title/author/cover；mode 為保留欄位）
   progress.md                       進度（口語記錄）
   output/cover.png                  封面圖（書卡 icon，抽自書第 1 頁）
   output/zh_tw/ipynb/ch3/ch3.ipynb       本文（翻譯或數位化）
@@ -62,7 +62,7 @@ book/<書>/
 
 ### `config.json` schema
 
-每本書一份；缺檔／缺欄／非法值都安全——server 讀取時自動補預設、正規化（`_read_config`），手動編輯壞了也不會掛。**目前實際支援的值如下表**（`mode` 仍是保留欄位；`image_model` 已實際生效、決定截圖做法。`server.py` 的 `VALID_*` 另收相容用的舊值 `claude_code`）。
+每本書一份；缺檔／缺欄／非法值都安全——server 讀取時自動補預設、正規化（`_read_config`），手動編輯壞了也不會掛。**目前實際支援的值如下表**（`mode` 仍是保留欄位。截圖一律走 codex，舊書 config 裡的 `image_model` 欄位已廢除、server 讀取時略過）。
 
 | 欄位 | 型別 | 目前支援值 | 預設 | 誰寫入 |
 |---|---|---|---|---|
@@ -70,7 +70,6 @@ book/<書>/
 | `title`／`author` | str | 自由字串 | `""` | digitize-book（抽自書的前幾頁） |
 | `cover` | str \| null | 檔名（相對 `output/`） | `null` | digitize-book（通常 `"cover.png"`） |
 | `mode` | str | 只 `"ipynb"` | `"ipynb"` | 保留欄位：UI 不開放、skill 一律 ipynb（留給未來擴充格式） |
-| `image_model` | str | `"codex"` \| `"chatgpt"` | `"codex"` | digitize-book §5 截圖做法：`codex`＝本機 Python／PIL（預設、像素忠實）、`chatgpt`＝CDP 操 ChatGPT |
 | `schema_version` | int | `1` | `1` | server 自動補（保留給未來遷移） |
 
 ### 個人風格檔（專案根）

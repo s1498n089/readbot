@@ -6,7 +6,7 @@ src/（原始 PDF／照片）不經 UI。電子化／翻譯產物由 digitize-bo
 
 book/<書名>/
   src/                              ← 原始輸入（UI 不顯示）
-  config.json                       ← 每本書設定（mode/image_model/task；title/author/cover 由 skill 抽自書的前幾頁）
+  config.json                       ← 每本書設定（mode/task；title/author/cover 由 skill 抽自書的前幾頁）
   progress.md                       ← 進度（口語記錄，給 digitize-book skill 讀/寫）
   output/cover.png                  ← 封面圖（書卡 icon；config.cover 指它）
   output/<語言>/<格式>/ch<n>/        ← 產物本文（翻譯或數位化）；<格式>=md|ipynb，<語言> 預設 zh_tw
@@ -96,10 +96,9 @@ def _scan_output(book_id):
     return tree
 
 
-DEFAULT_CONFIG = {"schema_version": 1, "mode": "ipynb", "image_model": "codex", "task": "translate",
+DEFAULT_CONFIG = {"schema_version": 1, "mode": "ipynb", "task": "translate",
                   "title": "", "author": "", "cover": None}  # title/author/cover 由 digitize-book 從書的前幾頁抽出後填
 VALID_MODE = ("md", "ipynb")
-VALID_IMAGE_MODEL = ("claude_code", "chatgpt", "codex")
 VALID_TASK = ("translate", "transcribe")  # translate=翻成繁中；transcribe=原文照錄、純數位化
 
 _PROGRESS_TEMPLATE = """# {name} — 處理進度
@@ -122,13 +121,11 @@ def _read_config(book_id):
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, dict):
-                cfg.update({k: d[k] for k in ("mode", "image_model", "task", "title", "author", "cover") if k in d})
+                cfg.update({k: d[k] for k in ("mode", "task", "title", "author", "cover") if k in d})
         except Exception:
             pass
     if cfg.get("mode") not in VALID_MODE:
         cfg["mode"] = DEFAULT_CONFIG["mode"]
-    if cfg.get("image_model") not in VALID_IMAGE_MODEL:
-        cfg["image_model"] = DEFAULT_CONFIG["image_model"]
     if cfg.get("task") not in VALID_TASK:
         cfg["task"] = DEFAULT_CONFIG["task"]
     for k in ("title", "author"):  # 自由字串，非字串就正規化成空字串
@@ -220,7 +217,7 @@ def api_book(book_id):
 
 @app.route("/api/books/<book_id>/config", methods=["GET", "PUT"])
 def api_config(book_id):
-    """讀／改每本書設定：mode=md|ipynb、image_model=codex|chatgpt、task=translate|transcribe。"""
+    """讀／改每本書設定：mode=md|ipynb、task=translate|transcribe。（截圖一律走 codex，舊 config 的 image_model 欄位會被略過）"""
     if _safe_name(book_id) is None or not os.path.isdir(_book_path(book_id)):
         return jsonify({"error": "找不到該書"}), 404
     cfg = _read_config(book_id)
@@ -228,8 +225,6 @@ def api_config(book_id):
         body = request.get_json(silent=True) or {}
         if body.get("mode") in VALID_MODE:
             cfg["mode"] = body["mode"]
-        if body.get("image_model") in VALID_IMAGE_MODEL:
-            cfg["image_model"] = body["image_model"]
         if body.get("task") in VALID_TASK:
             cfg["task"] = body["task"]
         _write_config(book_id, cfg)

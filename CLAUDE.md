@@ -7,16 +7,17 @@
 
 組成：
 - plugin manifest（`.claude-plugin/`，repo 自己當 marketplace）。
-- 五個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題＋把學到的重點補進該章 note，只增補不改本文）、`audiobook`（有聲書：本文→口語稿 txt→Colab 上跑開源 TTS 出 mp3）、`serve`（開看板）、`setup`（裝 uv＋Node＋CDP 瀏覽器）。
+- 五個 skill：`digitize-book`（核心，數位化／翻譯）、`tutor`（陪讀：回答使用者的章節問題＋把學到的重點補進該章 note，只增補不改本文）、`audiobook`（有聲書：本文→口語稿 txt→Colab 上跑開源 TTS 出 mp3）、`serve`（開看板）、`setup`（裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器）。
 - **唯讀看板**：Flask（`server.py`）+ Vue 3 CDN（`index.html`／`frontend/`），掃 `book/` 當清單、顯示 `output/`（本文／筆記兩檢視）。
-- 內建 Playwright MCP（`.mcp.json`）——CDP 核心管道：digitize-book 用它接管 ChatGPT 做裁圖／生譯圖（見 `docs/cdp-基本觀念.md`）。
+- **截圖一律 codex**：digitize-book 的裁切／譯圖只走本機 Codex CLI（`codex exec`＋Pillow，見 `skills/digitize-book/figure-codex.md`）；ChatGPT 路線已移除，plugin 預設使用者一定要裝 codex。
+- CDP 瀏覽器（9222）：audiobook 接管使用者已登入的 Chrome 操作 Colab，用自寫 CDP 腳本（使用者不想用 Playwright）。`.mcp.json` 仍內建 Playwright MCP，但目前沒有 skill 依賴它（見 `docs/cdp-基本觀念.md`）。
 
 ## 資料模型（book/，在專案根）
 
 ```
 book/<書>/
   src/                                原始輸入（PDF 或分章照片 ch1/ ch2/…）；UI 不顯示
-  config.json                         每本書設定（task ＋ 書卡 metadata：title/author/cover；mode／image_model 為保留欄位）
+  config.json                         每本書設定（task ＋ 書卡 metadata：title/author/cover；mode 為保留欄位；舊書的 image_model 欄位已廢除、server 會略過）
   progress.md                         進度（口語記錄，給 skill 讀/寫）
   output/cover.png                    封面圖（書卡 icon；skill 抽自書第 1 頁）
   output/<語言>/ipynb/ch<n>/ch<n>.ipynb    本文（翻譯或數位化；語言預設 zh_tw）
