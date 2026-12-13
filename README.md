@@ -41,12 +41,12 @@
 | `.claude-plugin/` | `plugin.json` + `marketplace.json`（repo 自己當 marketplace，`source: "./"`） |
 | `skills/digitize-book` | **核心**：把 `book/<書>/src` 數位化／翻成 `output/` 的 ipynb ＋ 插圖 |
 | `skills/tutor` | 陪讀：回答使用者的章節問題（不改本文） |
-| `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt` → Colab 上跑 Breeze TTS 2（CDP 接管、不 mount Drive）→ `output/<語言>/audio/` 的 mp3 |
+| `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt`＋讀稿機清單 → Colab 上跑 Breeze TTS 2（CDP 接管、不 mount Drive）→ 下載回來放進 `output/<語言>/audio/` |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
 | `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書、渲染驗收） |
 | `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）看板：檢視產物＋建書／改任務／刪書；設計系統 `theme.css` |
 | `templates/` | CDP 啟動腳本範本（setup 複製到使用者專案的 `.browser/`） |
-| `docs/` | plugin 製作筆記、CDP 入門、有聲書 TTS 選型紀錄、`ModernDarkDesignPrompt.xml`（看板 UI 風格的 prompt；改 UI 時參考，實際樣式以 `frontend/theme.css` 為準） |
+| `docs/` | plugin 製作筆記、CDP 入門、有聲書 TTS 選型紀錄與教學、`ModernDarkDesignPrompt.xml`（看板 UI 風格的 prompt；改 UI 時參考，實際樣式以 `frontend/theme.css` 為準） |
 
 ## 資料模型
 
@@ -58,7 +58,7 @@ book/<書>/
   output/cover.png                  封面圖（書卡 icon，抽自書第 1 頁）
   output/zh_tw/ipynb/ch3/ch3.ipynb       本文（翻譯或數位化）
   output/zh_tw/ipynb/ch3/images/         插圖：figX-Y.png 原裁切；翻譯時，圖內有文字的說明圖另有 figX-Y.zh_tw.png 譯圖（截圖、照片不做；看板可切原圖／譯圖）
-  output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3-NN.mp3 每段、ch3.mp3 整章、manifest.json（看板的 audio 格式可邊看邊聽）
+  output/zh_tw/audio/ch3/                有聲書：ch3.txt 口語稿、ch3_pieces.py 讀稿機清單、ch3-NN.mp3 每段、ch3.mp3 整章、manifest.json（看板的 audio 格式可邊看邊聽）
 ```
 語言層：翻譯寫 `zh_tw/`；原文照錄寫原書語言（例 `zh_cn/`）。本文一律 ipynb，有聲書在 `audio/`。
 

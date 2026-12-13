@@ -86,8 +86,8 @@ function renderIpynb(text, base) {
 }
 
 // 口語稿（audio/ch<n>/ch<n>.txt，audiobook skill 產）→ HTML：【標題】當段落標題、有音檔的段附播放器。
-// 段號規則跟 skills/audiobook/colab/common.py 一致：每個【標題】開一段、只有標題沒內文的段併進下一段 → <ch>-NN.mp3；
-// 結尾只有標題沒內文的，接在最後一段後面顯示。
+// 段號規則跟 skills/audiobook/colab/common.py（HEAD、merge_heads）一致：每個【標題】開一段（標題裡不能再有【】）、
+// 只有標題沒內文的段併進下一段 → <ch>-NN.mp3；結尾只有標題沒內文的，接在最後一段後面顯示。
 function renderAudio(text, base, ch, files) {
   const have = new Set(files || []);
   const raw = [];
@@ -95,7 +95,7 @@ function renderAudio(text, base, ch, files) {
   for (const line of text.split('\n')) {
     const s = line.trim();
     if (!s) continue;
-    const m = s.match(/^【(.+)】$/);
+    const m = s.match(/^【([^【】]+)】$/);
     if (m) { cur = { title: m[1], lines: [] }; raw.push(cur); continue; }
     if (!cur) { cur = { title: '', lines: [] }; raw.push(cur); }
     cur.lines.push(s);
@@ -213,8 +213,10 @@ createApp({
         this.transFigs = figData.translated || [];
         if (!r.ok) { this.docHtml = '<p class="ds-muted">（讀取失敗：' + r.status + '）</p>'; return; }
         const text = await r.text();
+        if (req !== this._docReq) return;  // 讀本文的這段時間裡又切到別章：不要蓋掉新的
         this.docHtml = this.fmt === 'audio' ? renderAudio(text, base, c, figData.audio) : renderIpynb(text, base);
       } catch (e) {
+        if (req !== this._docReq) return;
         console.error('openDoc', e);
         this.docHtml = '<p class="ds-muted">（讀取失敗）</p>';
       } finally {

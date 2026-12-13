@@ -10,7 +10,7 @@
 - 五個 skill：
   - `digitize-book`：核心，數位化／翻譯。
   - `tutor`：陪讀，回答使用者的章節問題，不改本文。
-  - `audiobook`：有聲書，本文 → 口語稿 txt → Colab 上跑 Breeze TTS 2 出 mp3（選型見 `docs/有聲書-TTS-選型.md`）。
+  - `audiobook`：有聲書，本文 → 口語稿 txt＋讀稿機清單 → Colab 上跑 Breeze TTS 2 出 mp3 → 下載回來放進 output（選型見 `docs/有聲書-TTS-選型.md`）。
   - `serve`：開看板。
   - `setup`：裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器。
 - **看板**：Flask（`server.py`）＋ Vue 3 CDN（`index.html`／`frontend/`）。
@@ -31,7 +31,7 @@ book/<書>/
   output/cover.png                         封面圖（書卡 icon，skill 抽自書第 1 頁）
   output/<語言>/ipynb/ch<n>/ch<n>.ipynb    本文（翻譯或數位化，語言預設 zh_tw）
   output/<語言>/ipynb/ch<n>/images/        插圖：figX-Y.png 原裁切、figX-Y.<語言>.png 譯圖（只有說明圖才做，見 digitize-book §4）
-  output/<語言>/audio/ch<n>/               有聲書：ch<n>.txt 口語稿、ch<n>-NN.mp3 每段、ch<n>.mp3 整章、manifest.json
+  output/<語言>/audio/ch<n>/               有聲書：ch<n>.txt 口語稿、ch<n>_pieces.py 讀稿機清單、ch<n>-NN.mp3 每段、ch<n>.mp3 整章、manifest.json
 ```
 - 過程檔（PDF 逐頁 PNG 等）→ `tmp/<書>/`（gitignored）。產物只進 `book/<書>/output/`。
 - 有譯圖時，看板自動加「原圖／譯圖」切換，預設顯示原圖。
