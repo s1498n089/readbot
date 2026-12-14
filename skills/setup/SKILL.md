@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 安裝／設定 Readbot 的執行環境：uv、Node 24（nvm）、Codex CLI（截圖必備）、CDP 瀏覽器（有聲書、渲染驗收），並預核准常用指令。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 第一次使用要準備什麼 / 我要開始用 / 準備 CDP 環境 / 裝 codex / setup / install」；遇到「缺 uv / 缺 Node / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器」時也觸發。
+description: 安裝／設定 Readbot 的執行環境：uv、Node 24（nvm）、Codex CLI（裁圖、譯圖必備）、CDP 瀏覽器（有聲書、渲染驗收），並預核准常用指令。觸發詞（含口語與失敗情境）：「幫我設定環境 / 安裝 / 裝環境 / 初始化 / 第一次使用要準備什麼 / 我要開始用 / 準備 CDP 環境 / 裝 codex / setup / install」；遇到「缺 uv / 缺 Node / 缺 codex / codex 沒登入 / uv sync 失敗 / 連不到 CDP 瀏覽器」時也觸發。
 ---
 
 # setup
@@ -36,13 +36,13 @@ description: 安裝／設定 Readbot 的執行環境：uv、Node 24（nvm）、C
 
 macOS／Linux 的 nvm 是 shell 函式：要寫進 `~/.zshrc`（或 `~/.bashrc`）。這次 session 則在同一個 Bash 呼叫裡先載入 `nvm.sh` 再用。
 
-## 4. Codex CLI ＋ 登入（截圖必備）
+## 4. Codex CLI ＋ 登入（裁圖、譯圖必備）
 1. 安裝：
    - Windows：`powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"`
    - macOS：`brew install --cask codex`
    - Linux：`curl -fsSL https://chatgpt.com/codex/install.sh | sh`
 2. 登入只有使用者能做：請他跑 `! codex login`（用 ChatGPT 帳號）。`codex login status` 顯示已登入才算好。
-3. 沒裝好或沒登入，就明講「截圖做不了」。
+3. 沒裝好或沒登入，就明講「裁圖、譯圖做不了」。
 
 ## 5. CDP 瀏覽器（有聲書必備，渲染驗收也會用）
 1. 使用者專案裡沒有 `.browser/` 就先建立，再把啟動腳本從 `<PLUGIN_DIR>/templates/` 複製進去：

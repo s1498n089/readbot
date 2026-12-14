@@ -1,6 +1,6 @@
 {
   "name": "readbot",
-  "description": "把 Claude Code 變成讀書機器人：把書數位化（可選翻譯繁中）、陪讀問答、做成有聲書。含五個 skill（digitize-book／tutor／audiobook／serve／setup）、Flask + Vue 3 看板。",
+  "description": "把 Claude Code 變成讀書機器人：把書數位化（可選翻譯繁中）、陪讀問答、做成有聲書。含六個 skill（digitize-book／tutor／audiobook／voice／serve／setup）、Flask + Vue 3 看板。",
   "version": "0.0.0",
   "author": {
     "name": "Allen Chen"

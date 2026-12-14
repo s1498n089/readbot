@@ -7,16 +7,17 @@
 
 組成：
 - plugin manifest（`.claude-plugin/`，repo 自己當 marketplace）。
-- 五個 skill：
+- 六個 skill：
   - `digitize-book`：核心，數位化／翻譯。
   - `tutor`：陪讀，回答使用者的章節問題，不改本文。
   - `audiobook`：有聲書，本文 → 口語稿 txt＋讀稿機清單 → Colab 上跑 Breeze TTS 2 出 mp3 → 下載回來放進 output（選型見 `docs/有聲書-TTS-選型.md`）。
+  - `voice`：新增有聲書的說書人聲音：錄音＋逐字稿放進 `voices/`，在 Colab 合成試聽，使用者確認後 audiobook 就能選。
   - `serve`：開看板。
   - `setup`：裝 uv＋Node＋**Codex CLI（必裝）**＋CDP 瀏覽器。
 - **看板**：Flask（`server.py`）＋ Vue 3 CDN（`index.html`／`frontend/`）。
   - 掃 `book/` 當清單，顯示 `output/`：本文，以及有聲書的口語稿＋播放器。
   - 另有建書／改任務／刪書的管理寫入。
-- **截圖一律 codex**：digitize-book 的裁切／譯圖只走本機 Codex CLI（`codex exec`＋Pillow，見 `skills/digitize-book/figure-codex.md`）。
+- **裁圖、譯圖一律 codex**：digitize-book 只走本機 Codex CLI（`codex exec`＋Pillow，見 `skills/digitize-book/figure-codex.md`）。
 - **CDP 瀏覽器（9222）**：要操作瀏覽器（audiobook 的 Colab、看板渲染驗收）一律由 Claude **臨場寫 CDP 腳本**（Node 22+ 內建 WebSocket）。
   - 腳本放 `.browser/tmp/`（gitignored）。
   - **不用 Playwright**（觀念見 `docs/cdp-基本觀念.md`）。

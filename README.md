@@ -22,9 +22,10 @@
    - 備一台 **CDP 瀏覽器**：有聲書要用它操作 Colab（要登入 Colab），數位化的渲染驗收也會用（原理見下方「為什麼要 CDP」）。
 2. **`/readbot:serve`** —— 開看板（http://localhost:5050；同一個 Wi-Fi 的手機也能看），用「＋ 新增書」建書資料夾（會一併生成 `config.json`／`progress.md`）。
 3. **放書進 `book/<書名>/src/`**（一個 PDF，或逐頁照片 `src/*.jpg`）。
-4. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／數位化）。做完重新整理看板就看得到。
+4. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／原文照錄）。做完重新整理看板就看得到。
 5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答你對章節的問題。
 6. **`/readbot:audiobook`** —— 做成有聲書：先寫口語稿（照你的口述風格，例：像老師說書），再用 Colab 的 GPU 跑 Breeze TTS 2 出 mp3（要你的 Google 帳號登入 Colab）。
+7. **`/readbot:voice`** —— 新增說書人聲音：給一段錄音和逐字稿，Claude 在 Colab 合成一段試聽給你聽，之後做有聲書就能選它。
 
 ## 為什麼要 CDP
 
@@ -42,8 +43,9 @@
 | `skills/digitize-book` | **核心**：把 `book/<書>/src` 數位化／翻成 `output/` 的 ipynb ＋ 插圖 |
 | `skills/tutor` | 陪讀：回答使用者的章節問題（不改本文） |
 | `skills/audiobook` | 有聲書：本文 → 口語稿 `ch<n>.txt`＋讀稿機清單 → Colab 上跑 Breeze TTS 2（CDP 接管、不 mount Drive）→ 下載回來放進 `output/<語言>/audio/` |
+| `skills/voice` | 新增說書人聲音：錄音＋逐字稿放進 `voices/`，在 Colab 合成一段試聽給你聽 |
 | `skills/serve` | 開看板 → http://localhost:5050（看 `book/` 清單與各書 `output/`） |
-| `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（截圖必備）＋ CDP 瀏覽器（有聲書、渲染驗收） |
+| `skills/setup` | 裝環境：uv ＋ Node ＋ **Codex CLI**（裁圖、譯圖必備）＋ CDP 瀏覽器（有聲書、渲染驗收） |
 | `server.py`／`index.html`／`frontend/` | Flask + Vue 3（CDN）看板：檢視產物＋建書／改任務／刪書；設計系統 `theme.css` |
 | `templates/` | CDP 啟動腳本範本（setup 複製到使用者專案的 `.browser/`） |
 | `docs/` | plugin 製作筆記、CDP 入門、有聲書 TTS 選型紀錄與教學、`ModernDarkDesignPrompt.xml`（看板 UI 風格的 prompt；改 UI 時參考，實際樣式以 `frontend/theme.css` 為準） |
@@ -64,7 +66,7 @@ book/<書>/
 
 ### `config.json` schema
 
-每本書一份；缺檔／缺欄／非法值都安全——server 讀取時自動補預設、正規化（`_read_config`），手動編輯壞了也不會掛。表外的欄位 server 會略過（看板改任務時會從檔案移除）。
+每本書一份；缺檔／缺欄／非法值都安全——server 讀取時自動補預設、正規化（`_read_config`），手動編輯壞了也不會掛。表外的欄位 server 讀取時略過，看板改任務寫回時原樣保留。
 
 | 欄位 | 型別 | 目前支援值 | 預設 | 誰寫入 |
 |---|---|---|---|---|

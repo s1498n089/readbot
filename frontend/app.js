@@ -131,7 +131,7 @@ createApp({
       lang: '', fmt: '', ch: '',   // 目前檢視的座標
       docHtml: '', docLoading: false,
       transFigs: [],      // 這章有譯圖的檔名（figX-Y.<語言碼>.png）；給 enhanceFigures 用
-      tasks: [{ v: 'translate', label: '翻譯' }, { v: 'transcribe', label: '數位化' }],
+      tasks: [{ v: 'translate', label: '翻譯' }, { v: 'transcribe', label: '原文照錄' }],
       libraryOpen: false,  // 書庫 modal（書卡列表）
       createBox: { show: false, name: '', error: '', busy: false },  // 新增書 modal
       deleteBox: { show: false, book: null, busy: false, error: '' },  // 刪除書確認 modal

@@ -327,8 +327,9 @@ Breeze 的權重就是 bf16，所以顯示卡必須原生支援 bf16：
   → narrate.py colab         （照 colab/template.ipynb 產生 notebook，清單和程式都內嵌進去）
   → Colab GPU 執行           （eng_breeze.py＋common.py）
   → 每段 mp3、整章 mp3、manifest.json，打包成 rb_out.zip 自動下載
-  → 本機收到 zip             （背景監看下載資料夾；收到就關閉執行階段）
+  → 本機收到 zip             （背景監看下載資料夾）
   → narrate.py unpack        （驗過再放進 output/<語言>/audio/<章>/）
+  → 關閉執行階段             （unpack 只要幾秒；先放好再關，zip 壞了還能重新下載）
 ```
 
 ### 11.1 口語稿：寫給耳朵，不是寫給眼睛

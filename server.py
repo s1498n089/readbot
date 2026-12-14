@@ -93,7 +93,7 @@ def _scan_output(book_id):
 
 
 DEFAULT_CONFIG = {"task": "translate", "title": "", "author": "", "cover": None}  # title/author/cover 由 digitize-book 從書的前幾頁抽出後填
-VALID_TASK = ("translate", "transcribe")  # translate=翻成繁中；transcribe=原文照錄、純數位化
+VALID_TASK = ("translate", "transcribe")  # translate=翻成繁中；transcribe=原文照錄（不翻譯）
 
 _PROGRESS_TEMPLATE = """# {name} — 處理進度
 
@@ -155,7 +155,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "book_dir": os.path.realpath(BOOK_DIR)})  # serve skill 靠 book_dir 認是不是這個專案開的
 
 
 @app.route("/api/books", methods=["GET", "POST"])
