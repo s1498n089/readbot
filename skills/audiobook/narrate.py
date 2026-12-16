@@ -1,5 +1,5 @@
 """
-Readbot audiobook 工具：檢查口語稿、估長度、產生 Colab 推論 notebook（Breeze TTS 2）、把下載回來的 rb_out.zip 放進 output。
+Readbot audiobook 工具：檢查口語稿、估長度、產生 Colab 推論 notebook（Breeze TTS 2）和中途要加的工作檔、把下載回來的 zip 放進 output。
 
 用語：音檔段＝從一個【標題】開始、對應一個 <章>-NN.mp3；段落＝口語稿的一行；片段＝讀稿機清單裡的一個字串，模型一次唸一個。
 
@@ -19,10 +19,13 @@ Readbot audiobook 工具：檢查口語稿、估長度、產生 Colab 推論 not
 子命令（uv run --project "<PLUGIN_DIR>" python "<PLUGIN_DIR>/skills/audiobook/narrate.py" …）：
   check <script.txt> [--src ch.ipynb]   唸不出來的殘留、讀稿機清單對帳；給 --src 時列出書上有、稿子沒提到的節號與圖號
   stats <script.txt> ...                每個音檔段的字數、估計分鐘與合成時間
-  colab <out.ipynb> --job <章>=<口語稿.txt> ... [--voice <聲音描述>]... [--ref-audio <錄音> --ref-text <逐字稿或 .txt>] [--direction <指示>]
-                                        產生 Colab notebook（讀稿機清單、程式、參考音都內嵌）
-  unpack <rb_out.zip> <audio 資料夾> [--voice <聲音>]
-                                        把 zip 裡一個聲音的 mp3＋manifest 放進 <audio 資料夾>/<章>/，對帳後刪掉 zip
+  colab <out.ipynb> --job <章>=<口語稿.txt> ... [聲音參數]
+                                        產生 Colab notebook：準備環境、工作佇列、背景合成程式（清單、程式、參考音都內嵌）
+  job <資料夾> --job <章>=<口語稿.txt> ... [聲音參數]
+                                        產生合成中途要加的工作檔 <章>_<聲音>.rbjob.json（錄音也內嵌），從檔案面板上傳到 /content
+  unpack <zip> <audio 資料夾> [--voice <聲音>]
+                                        把 zip 裡一個聲音的 mp3＋manifest 放進 <audio 資料夾>/<章>/，對帳後刪掉 zip；列出「仍被切」的片段
+聲音參數（colab、job 共用）：[--voice <聲音描述>]... [--ref-audio <錄音> --ref-text <逐字稿或 .txt>] [--direction <指示>] [--bitrate 96k]
 """
 
 import argparse
@@ -43,14 +46,14 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 CPM = 220  # 估計語速：每分鐘字數（漢字＋英文字；用錄音當參考音的實測，各段在 200～235 之間）
 RTF = 3.5  # Breeze TTS 2 在 Colab L4 的合成時間 ÷ 音檔長度（品質優先、不開快速模式；實測約 3.4～3.5）
-MAX_REF_BYTES = 3 * 1024 * 1024  # 自己的錄音內嵌進 notebook，太大會拖慢 Colab
+MAX_REF_BYTES = 3 * 1024 * 1024  # 自己的錄音內嵌進 notebook 和工作檔，太大會拖慢 Colab
 MAX_PIECE = 80  # 一個片段唸起來的長度上限（common.weight：漢字 1、半形字元 0.3）。再長容易漏字、重複
 HAN = re.compile("[㐀-鿿豈-﫿\U00020000-\U0003134f]")  # 漢字（含擴充區、相容區）
 TAIL_PUNCT = "，。！？；：、…—～ \t.!?;:,’‘'"
 NAME = re.compile(r"[A-Za-z0-9_\-]+")  # 工作名＝章資料夾名、mp3 檔名前綴
 
 sys.path.insert(0, os.path.join(HERE, "colab"))
-from common import HEAD, load_pieces, merge_heads, segments, tts_text, weight  # noqa: E402  讀稿機本人的規則，check 直接拿來用
+from common import HEAD, load_pieces, merge_heads, pieces_hash, segments, tts_text, weight  # noqa: E402  讀稿機本人的規則，check 直接拿來用
 
 
 def read_text(path):
@@ -292,7 +295,8 @@ def read_ref_text(v):
     return t
 
 
-def cmd_colab(a):
+def parse_jobs(a):
+    """--job <章>=<口語稿.txt> … → [(章, 稿, 讀稿機清單)]。章名要等於章資料夾名、不能重複，每份稿子都要過 check。"""
     jobs = []
     for spec in a.job:
         if "=" not in spec:
@@ -300,6 +304,11 @@ def cmd_colab(a):
         name, path = spec.split("=", 1)
         if not NAME.fullmatch(name):
             sys.exit(f"工作名只能用英數、底線、連字號（要等於章資料夾名）：{name}")
+        stem = os.path.splitext(os.path.basename(path))[0]
+        if stem != name:
+            sys.exit(
+                f"工作名要等於口語稿的檔名（不含副檔名）：{name} ≠ {stem}。章的口語稿是 <章>/<章>.txt，工作名就是章資料夾名"
+            )
         jobs.append((name, path))
     names = [n for n, _ in jobs]
     dup = sorted({n for n in names if names.count(n) > 1})
@@ -308,10 +317,21 @@ def cmd_colab(a):
             "工作名重複，後一個會蓋掉前一個："
             + "，".join(f"{n}（{'、'.join(p for m, p in jobs if m == n)}）" for n in dup)
         )
-    voices = []  # (tag, 環境變數, 說明)
+    for name, path in jobs:
+        if not run_check(path):
+            sys.exit(f"{path} 的 check 有錯誤，先修好再產生")
+    return [(name, path, load_pieces(pieces_path(path))) for name, path in jobs]
+
+
+def parse_voices(a):
+    """聲音參數 → (聲音清單, 錄音)。
+    聲音＝{"tag", "label", 再加 desc，或 ref＋ref_text，以及選用的 direction}。tag 是輸出資料夾名：
+    聲音描述、錄音（含逐字稿）、指示改了，tag 就跟著換，快取才不會混在一起。ref 是錄音檔名（加了指示也不變）。
+    錄音＝{"tag", "ext", "data"}，沒用錄音就是 None。"""
+    voices = []
     for desc in a.voice or []:
-        voices.append((f"voice-{short_hash(desc.encode('utf-8'))}", {"RB_VOICE": desc}, desc))
-    ref_cell = None
+        voices.append({"tag": f"voice-{short_hash(desc.encode('utf-8'))}", "label": desc, "desc": desc})
+    ref = None
     if a.ref_audio or a.ref_text:
         if not (a.ref_audio and a.ref_text):
             sys.exit("--ref-audio 和 --ref-text 要一起給")
@@ -320,55 +340,73 @@ def cmd_colab(a):
             sys.exit(f"錄音 {len(data) / 1e6:.1f} MB 太大：錄短一點（10～20 秒），或用手機錄音 App 的 m4a")
         ref_text = read_ref_text(a.ref_text)
         tag = f"ref-{short_hash(data + ref_text.encode('utf-8'))}"  # 錄音或逐字稿改了，資料夾（含快取）就跟著換
-        src = f"/content/rb/ref/{tag}_src{os.path.splitext(a.ref_audio)[1].lower() or '.wav'}"
-        wav = f"/content/rb/ref/{tag}.wav"
-        b64 = base64.b64encode(data).decode("ascii")
-        ref_cell = "\n".join(
-            [
-                "# 參考音（錄音）＋逐字稿：原檔照存，再用 ffmpeg 轉成單聲道 24 kHz WAV（手機錄的 m4a 也能用）",
-                "import base64, os, subprocess",
-                "os.makedirs('/content/rb/ref', exist_ok=True)",
-                "B64 = (",
-            ]
-            + [f"    '{b64[i : i + 1000]}'" for i in range(0, len(b64), 1000)]
-            + [
-                ")",
-                f"open({src!r}, 'wb').write(base64.b64decode(B64))",
-                f"subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', {src!r}, '-ac', '1', '-ar', '24000', {wav!r}], check=True)",
-                f"open('/content/rb/ref/{tag}.txt', 'w', encoding='utf-8').write({ref_text!r})",
-                f"print('參考音', {wav!r}, os.path.getsize({wav!r}), 'bytes')",
-            ]
-        )
-        voices.append((tag, {"RB_REF_AUDIO": wav, "RB_REF_TEXT": f"/content/rb/ref/{tag}.txt"}, "錄音（參考音）"))
+        ref = {"tag": tag, "ext": os.path.splitext(a.ref_audio)[1].lower() or ".wav", "data": data}
+        voices.append({"tag": tag, "label": "錄音（參考音）", "ref": tag, "ref_text": ref_text})
     if not voices:
-        voices.append(("default", {}, "預設聲音"))
+        voices.append({"tag": "default", "label": "預設聲音"})
     if a.direction:
         # 指示會改變聲音的唸法：tag 要跟著變，輸出資料夾（含已合成的快取）才不會跟沒加指示的混在一起
         d = a.direction.strip()
         voices = [
-            (f"{tag}-d{short_hash(d.encode('utf-8'))[:4]}", {**env, "RB_DIRECTION": d}, f"{label}＋指示：{d}")
-            for tag, env, label in voices
+            {
+                **v,
+                "tag": f"{v['tag']}-d{short_hash(d.encode('utf-8'))[:4]}",
+                "label": f"{v['label']}＋指示：{d}",
+                "direction": d,
+            }
+            for v in voices
         ]
+    return voices, ref
 
-    for name, path in jobs:
-        if not run_check(path):
-            sys.exit(f"{path} 的 check 有錯誤，先修好再產 notebook")
+
+def job_doc(name, pieces, voice, bitrate, ref=None):
+    """一個工作的 JSON（格式見 colab/common.py 檔頭）。給 ref 時把錄音內嵌進去：工作檔自己就能把錄音帶到 VM 上。"""
+    v = {k: voice[k] for k in ("tag", "desc", "ref", "ref_text", "direction") if voice.get(k)}
+    if ref and voice.get("ref") == ref["tag"]:
+        v["ref_audio"] = {"ext": ref["ext"], "b64": base64.b64encode(ref["data"]).decode("ascii")}
+    return {"name": name, "voice": v, "bitrate": bitrate, "pieces": pieces}
+
+
+def ref_cell(ref):
+    """notebook 的參考音格：內嵌錄音（base64），原檔照存，再用 ffmpeg 轉成單聲道 24 kHz 的 /content/rb/ref/<tag>.wav。
+    先轉到暫存檔再改名：轉到一半失敗，不會留下殘缺的參考音被當成可用。"""
+    src = f"/content/rb/ref/{ref['tag']}_src{ref['ext']}"
+    wav = f"/content/rb/ref/{ref['tag']}.wav"
+    part = f"/content/rb/ref/{ref['tag']}.part.wav"
+    b64 = base64.b64encode(ref["data"]).decode("ascii")
+    return "\n".join(
+        [
+            "# 參考音（錄音）：原檔照存，再用 ffmpeg 轉成單聲道 24 kHz WAV（手機錄的 m4a 也能用）",
+            "import base64, os, subprocess",
+            "os.makedirs('/content/rb/ref', exist_ok=True)",
+            "B64 = (",
+        ]
+        + [f"    '{b64[i : i + 1000]}'" for i in range(0, len(b64), 1000)]
+        + [
+            ")",
+            f"open({src!r}, 'wb').write(base64.b64decode(B64))",
+            f"subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', {src!r}, '-ac', '1', '-ar', '24000', {part!r}], check=True)",
+            f"os.replace({part!r}, {wav!r})",
+            f"print('參考音', {wav!r}, os.path.getsize({wav!r}), 'bytes')",
+        ]
+    )
+
+
+def cmd_colab(a):
+    jobs = parse_jobs(a)
+    voices, ref = parse_voices(a)
+    queue = [(v, name, pieces) for v in voices for name, _, pieces in jobs]  # 每個聲音把每一章做一輪
     common = read_text(os.path.join(HERE, "colab", "common.py"))
     drv = read_text(os.path.join(HERE, "colab", "eng_breeze.py"))
-    joblist = ",".join(names)
     fill = {  # 範本裡第一行是「# {{…}}」的佔位格，換成這些格子（可以是零格或多格）
         "JOBS": [
-            f"%%writefile /content/rb/job/{name}_pieces.py\n" + read_text(pieces_path(path)) for name, path in jobs
+            f"%%writefile /content/rb/queue/{k:02d}_{name}_{v['tag']}.json\n"
+            + json.dumps(job_doc(name, pieces, v, a.bitrate), ensure_ascii=False, indent=1)
+            for k, (v, name, pieces) in enumerate(queue, 1)
         ],
         "COMMON_PY": ["%%writefile /content/rb/common.py\n" + common],
         "ENG_BREEZE_PY": ["%%writefile /content/rb/eng_breeze.py\n" + drv],
-        "REF": [ref_cell] if ref_cell else [],
-        "RUN": [
-            f"# 聲音：{one_line(label)}\nrb_run({tag!r}, "
-            + ", ".join(f"{k}={v!r}" for k, v in {"RB_JOBS": joblist, "RB_BITRATE": a.bitrate, **env}.items())
-            + ")"
-            for tag, env, label in voices
-        ],
+        "REF": [ref_cell(ref)] if ref else [],
     }
     nb = json.loads(read_text(TEMPLATE))
     cells, step = [], 0
@@ -378,7 +416,7 @@ def cmd_colab(a):
         if c["cell_type"] == "code" and m:
             cells += [nb_cell("code", x) for x in fill[m.group(1)]]
             continue
-        if c.get("metadata", {}).get("readbot", {}).get("only_if") == "ref" and not ref_cell:
+        if c.get("metadata", {}).get("readbot", {}).get("only_if") == "ref" and not ref:
             continue
         if c["cell_type"] == "markdown" and "{n}" in src:
             step += 1
@@ -388,8 +426,25 @@ def cmd_colab(a):
     nb["metadata"]["colab"]["gpuType"] = a.gpu
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(nb, open(a.out, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
-    print(f"寫出 {a.out}：{len(cells)} 格；工作 {names}；聲音 {[(t, one_line(lb)) for t, _, lb in voices]}")
-    print("zip 裡的聲音資料夾（收成時 unpack --voice 用）：" + "、".join(t for t, _, _ in voices))
+    print(f"寫出 {a.out}：{len(cells)} 格；聲音 {[(v['tag'], one_line(v['label'])) for v in voices]}")
+    print("工作佇列（照這個順序做）：" + "、".join(f"{name}_{v['tag']}" for v, name, _ in queue))
+    print(
+        "每個工作做完，/content 會出現 rb_out_<章>_<聲音>_<完成時間>.zip；聲音資料夾："
+        + "、".join(v["tag"] for v in voices)
+    )
+
+
+def cmd_job(a):
+    jobs = parse_jobs(a)
+    voices, ref = parse_voices(a)
+    os.makedirs(a.outdir, exist_ok=True)
+    for v in voices:
+        for name, _, pieces in jobs:
+            out = os.path.join(a.outdir, f"{name}_{v['tag']}.rbjob.json")
+            with open(out, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(job_doc(name, pieces, v, a.bitrate, ref), f, ensure_ascii=False, indent=1)
+            print(f"寫出 {out}（{os.path.getsize(out) / 1e3:.0f} KB）：{name}，聲音 {one_line(v['label'])}")
+    print("從 Colab 左側「檔案」面板上傳到 /content（最上層）：排在佇列最後（照上傳的時間）。")
 
 
 # ───────────────────────── unpack ─────────────────────────
@@ -412,10 +467,10 @@ def write_retry(path, data, tries=10):
 
 
 def cmd_unpack(a):
-    """rb_out.zip（<聲音>/<章>/…）→ <audio 資料夾>/<章>/：只放一個聲音的 <章>-NN.mp3、<章>.mp3、manifest.json。
-    先把每一章都驗過，全部沒問題才寫入：音檔段的段號和標題要跟目前的口語稿一模一樣（拿錯版的 zip 會在這裡停下），
+    """rb_out_<章>_<聲音>_<完成時間>.zip（裡面是 <聲音>/<章>/…）→ <audio 資料夾>/<章>/：只放一個聲音的 <章>-NN.mp3、<章>.mp3、manifest.json。
+    先把每一章都驗過，全部沒問題才寫入：音檔段的段號和標題要跟目前的口語稿一模一樣、讀稿機清單要是同一版（拿錯版的 zip 會在這裡停下），
     檔案要齊全、讀得出來（zip 壞了也在這裡停下）。中途停下時本機的檔案都還沒動，zip 也留著。
-    寫入後刪掉不在這次 manifest 裡的舊 <章>-NN.mp3，最後刪 zip（--keep 不刪）。"""
+    寫入後刪掉不在這次 manifest 裡的舊 <章>-NN.mp3，最後刪 zip（--keep 不刪）。manifest 記了「仍被切」的片段就列出來。"""
     import zipfile
 
     z = zipfile.ZipFile(a.zip)
@@ -438,7 +493,9 @@ def cmd_unpack(a):
         if not os.path.isfile(script):
             sys.exit(f"找不到 {script}：工作名要等於章資料夾名")
         if "manifest.json" not in files:
-            sys.exit(f"{voice}/{ch}/ 沒有 manifest.json：合成沒跑完，先看 notebook 的輸出")
+            sys.exit(
+                f"{voice}/{ch}/ 沒有 manifest.json：合成沒跑完，看 notebook 最後一格的輸出或 /content/rb/runner.log"
+            )
         try:
             man = json.loads(z.read(files["manifest.json"]).decode("utf-8"))
             got = [(s["id"], s["title"]) for s in man["segments"]]
@@ -454,6 +511,10 @@ def cmd_unpack(a):
                 f"{ch}：zip 跟目前的口語稿不是同一版（zip {len(got)} 段、稿子 {len(want)} 段；"
                 f"第 {k} 段 zip 是 {g[0]}「{g[1]}」，稿子是 {w[0]}「{w[1]}」）"
             )
+        if "pieces_sha1" in man:
+            pp = os.path.join(dst, f"{ch}_pieces.py")
+            if not os.path.isfile(pp) or pieces_hash(load_pieces(pp)) != man["pieces_sha1"]:
+                sys.exit(f"{ch}：zip 是用另一版讀稿機清單合成的（合成之後稿子或清單改過），不放進 output")
         need = [f"{i}.mp3" for i, _ in want] + [f"{ch}.mp3", "manifest.json"]
         missing = [n for n in need if n not in files]
         if missing:
@@ -462,6 +523,9 @@ def cmd_unpack(a):
             data = {n: z.read(files[n]) for n in need}  # 讀出來時會驗 CRC
         except zipfile.BadZipFile as e:
             sys.exit(f"{ch}：zip 壞了（{e}），重新下載")
+        empty = [n for n, b in data.items() if not b]
+        if empty:
+            sys.exit(f"{ch}：zip 裡有空檔案 {'、'.join(empty)}，重新下載")
         ready.append((ch, dst, data, man))
     z.close()
     for ch, dst, data, man in ready:
@@ -476,9 +540,32 @@ def cmd_unpack(a):
         )
         for s in man["segments"]:
             print(f"  {s['id']}  {s.get('sec', 0):7.1f} 秒  {s['title']}")
+        if "retried" in man:
+            cut = man.get("still_cut") or []
+            print(
+                f"  自動重唸 {man['retried']} 次；仍被切 {len(cut)} 個"
+                + (f"（請使用者抽聽）：{'、'.join(cut)}" if cut else "")
+            )
     if not a.keep:
         os.remove(a.zip)
         print(f"已刪掉 {a.zip}")
+
+
+def add_job_args(p):
+    """colab、job 共用的參數：要做哪些章、用什麼聲音。"""
+    p.add_argument(
+        "--job",
+        action="append",
+        required=True,
+        help="<章>=<口語稿.txt>（可多個；章名要等於章資料夾名；讀稿機清單 <口語稿>_pieces.py 放同一夾）",
+    )
+    p.add_argument("--voice", action="append", help="中文聲音描述（可多個，每個聲音把每一章做一輪）")
+    p.add_argument("--ref-audio", help="參考音錄音（10～20 秒、乾淨；m4a、wav 都可以）")
+    p.add_argument("--ref-text", help="錄音的逐字稿（文字，或 .txt 檔路徑）")
+    p.add_argument(
+        "--direction", help="再加一句指示（Voice Direction）調整語氣、咬字，例：語氣再輕快一點；套用到每個聲音"
+    )
+    p.add_argument("--bitrate", default="96k")
 
 
 def main():
@@ -493,25 +580,17 @@ def main():
     p.set_defaults(fn=cmd_stats)
     p = sub.add_parser("colab")
     p.add_argument("out")
-    p.add_argument(
-        "--job",
-        action="append",
-        required=True,
-        help="<章>=<口語稿.txt>（可多個；章名要等於章資料夾名；讀稿機清單 <口語稿>_pieces.py 放同一夾）",
-    )
-    p.add_argument("--voice", action="append", help="中文聲音描述（可多個，每個各跑一格）")
-    p.add_argument("--ref-audio", help="參考音錄音（10～20 秒、乾淨；m4a、wav 都可以）")
-    p.add_argument("--ref-text", help="錄音的逐字稿（文字，或 .txt 檔路徑）")
-    p.add_argument(
-        "--direction", help="再加一句指示（Voice Direction）調整語氣、咬字，例：語氣再輕快一點；套用到每個聲音"
-    )
+    add_job_args(p)
     p.add_argument("--gpu", default="L4")
-    p.add_argument("--bitrate", default="96k")
     p.set_defaults(fn=cmd_colab)
+    p = sub.add_parser("job")
+    p.add_argument("outdir", help="工作檔寫到這個資料夾（例：tmp/<書>/audio）")
+    add_job_args(p)
+    p.set_defaults(fn=cmd_job)
     p = sub.add_parser("unpack")
     p.add_argument("zip")
     p.add_argument("audio_dir", help="book/<書>/output/<語言>/audio")
-    p.add_argument("--voice", help="zip 裡有多個聲音時選哪一個（narrate.py colab 最後一行印的資料夾名）")
+    p.add_argument("--voice", help="zip 裡有多個聲音時才要給：選哪一個聲音資料夾（現在一個 zip 只有一個聲音）")
     p.add_argument("--keep", action="store_true", help="放好之後不刪 zip")
     p.set_defaults(fn=cmd_unpack)
     a = ap.parse_args()

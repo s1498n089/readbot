@@ -30,14 +30,16 @@ description: 新增有聲書的說書人聲音：使用者給一段錄音＋逐�
 - 稿子格式、讀稿機清單（存成同一夾的 `trial_pieces.py`）的規則跟 audiobook 第 3、4 節一樣，跑 `narrate.py check` 到錯誤 0。
 
 ## 3. 在 Colab 試聽
-照 audiobook 第 5 節的第 1～3 步跑，只有這幾處不同：
+照 audiobook 第 5 節的第 1～3 步和第 5 步跑，只有這幾處不同：
 - 產 notebook：
   ```
   narrate.py colab tmp/voices/<名字>/readbot_voice_<名字>.ipynb --job trial=tmp/voices/<名字>/trial.txt --ref-audio voices/<名字>.<副檔名> --ref-text voices/<名字>.txt
   ```
 - 第一次先不加 `--direction`。
-- 收到 zip：移到 `tmp/voices/<名字>/` 再解壓（不跑 unpack、不進 output），然後關閉執行階段（做法同 audiobook 第 5 節第 4 步）。
-- 把解出來的 mp3 路徑給使用者聽。
+- 收到 zip（`rb_out_trial_….zip`）時，不跑 unpack、不進 output：
+  1. 下載後移到 `tmp/voices/<名字>/`，再解壓。
+  2. 關閉執行階段（audiobook 第 5 節第 5 步）。
+  3. 把解出來的整段音檔 `<聲音>/trial/trial.mp3` 的完整路徑給使用者聽。
 
 ## 4. 使用者聽過之後
 - 滿意：完成。之後 audiobook 問用哪個聲音時，這個名字會在選項裡。
