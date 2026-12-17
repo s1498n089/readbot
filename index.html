@@ -95,7 +95,7 @@
           </div>
 
           <div v-if="!langs.length" class="ds-card p-10 text-center ds-muted leading-relaxed">
-            尚無產物 —<br />把 PDF／照片放進 <code>book/{{ book.id }}/src/</code>，<br />
+            尚無產物 —<br />把 PDF／EPUB／照片放進 <code>book/{{ book.id }}/src/</code>，<br />
             再用 <code>/readbot:digitize-book</code> 叫 Claude 數位化／翻譯。
           </div>
 
@@ -152,7 +152,7 @@
       </div>
 
       <div v-if="!books.length" class="ds-muted text-center py-14 leading-relaxed">
-        還沒有書 —<br />按「＋ 新增書」建一本，再把 PDF／照片放進它的 <code>src/</code>。
+        還沒有書 —<br />按「＋ 新增書」建一本，再把 PDF／EPUB／照片放進它的 <code>src/</code>。
       </div>
 
       <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 overflow-y-auto ds-scroll pr-1">

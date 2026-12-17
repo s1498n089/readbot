@@ -2,7 +2,7 @@
 Readbot — Backend（書籍看板）
 
 掃書庫目錄（預設 cwd/book，可用 --book-dir 指定）當書籍清單；選一本後顯示它 output/ 底下的產物。
-src/（原始 PDF／照片）不經 UI。資料夾結構見 CLAUDE.md「資料模型」：
+src/（原始 PDF／EPUB／照片）不經 UI。資料夾結構見 CLAUDE.md「資料模型」：
   output/<語言>/ipynb/ch<n>/   本文＋images/（digitize-book 寫）
   output/<語言>/audio/ch<n>/   口語稿＋mp3（audiobook 寫）
 

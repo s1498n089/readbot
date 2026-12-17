@@ -1,7 +1,7 @@
 # Readbot — 讀書機器人（Claude Code plugin）
 
 把 Claude Code 裝上這包 plugin，就變身讀書機器人：**把書數位化（可選翻譯）、陪讀問答、做成有聲書**。
-核心是 `digitize-book`：把書（PDF／照片）**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 產出 jupyter（ipynb）＋ 截出插圖**；使用者再用看板檢視、用 `tutor` 陪讀。
+核心是 `digitize-book`：把書（PDF／EPUB／照片）**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 產出 jupyter（ipynb）＋ 截出插圖**（EPUB 直接讀內文和圖檔）；使用者再用看板檢視、用 `tutor` 陪讀。
 
 ## 安裝
 
@@ -21,7 +21,7 @@
    - 裝 **Codex CLI** 並 `codex login`（裁圖／譯圖一律靠它）。
    - 備一台 **CDP 瀏覽器**：有聲書要用它操作 Colab（要登入 Colab），數位化的渲染驗收也會用（原理見下方「為什麼要 CDP」）。
 2. **`/readbot:serve`** —— 開看板（http://localhost:5050；同一個 Wi-Fi 的手機也能看），用「＋ 新增書」建書資料夾（會一併生成 `config.json`／`progress.md`）。
-3. **放書進 `book/<書名>/src/`**（一個 PDF，或逐頁照片 `src/*.jpg`）。
+3. **放書進 `book/<書名>/src/`**（一個 PDF 或 EPUB，或逐頁照片 `src/*.jpg`）。
 4. **`/readbot:digitize-book`** —— 跟 Claude 說要做第幾章、選任務（翻譯／原文照錄）。做完重新整理看板就看得到。
 5. **`/readbot:tutor`** —— 陪讀做好的章節：Claude 回答你對章節的問題。
 6. **`/readbot:audiobook`** —— 做成有聲書：先寫口語稿（照你的口述風格，例：像老師說書），再用 Colab 的 GPU 跑 Breeze TTS 2 出 mp3（要你的 Google 帳號登入 Colab）。
@@ -54,7 +54,7 @@
 
 ```
 book/<書>/
-  src/                              原始 PDF，或逐頁照片 1.jpg 2.jpg…（看板不顯示）
+  src/                              原始 PDF、EPUB，或逐頁照片 1.jpg 2.jpg…（看板不顯示）
   config.json                       每本書設定（task=翻譯/數位化 ＋ 書卡 title/author/cover）
   progress.md                       進度（口語記錄）
   output/cover.png                  封面圖（書卡 icon，抽自書第 1 頁）

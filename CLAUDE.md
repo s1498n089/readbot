@@ -3,7 +3,7 @@
 ## 這是什麼
 
 **Readbot** —— 把 Claude Code 變成讀書機器人的 plugin：**把書數位化（可選翻譯）、陪讀問答、做成有聲書**。
-核心是 `digitize-book` skill：把 `book/<書>/src` 的 PDF／照片**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 寫成 ipynb 產物 ＋ 截出插圖**。
+核心是 `digitize-book` skill：把 `book/<書>/src` 的 PDF／EPUB／照片**逐頁轉圖 → 多模態讀 → 翻成繁中或原文照錄 → 寫成 ipynb 產物 ＋ 截出插圖**（EPUB 直接讀內文和圖檔）。
 
 組成：
 - plugin manifest（`.claude-plugin/`，repo 自己當 marketplace）。
@@ -26,7 +26,7 @@
 
 ```
 book/<書>/
-  src/                                     原始輸入：PDF 或逐頁照片 1.jpg 2.jpg…（UI 不顯示）
+  src/                                     原始輸入：PDF、EPUB 或逐頁照片 1.jpg 2.jpg…（UI 不顯示）
   config.json                              每本書設定：task ＋ 書卡 metadata（title/author/cover）
   progress.md                              進度（口語記錄，給 skill 讀/寫）
   output/cover.png                         封面圖（書卡 icon，skill 抽自書第 1 頁）
