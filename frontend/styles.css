@@ -25,6 +25,18 @@
 /* ipynb：每個 cell 一塊 */
 .nb-cell { margin: 0.4em 0; }
 
+/* ipynb 模式的整章播放器：sticky 黏在畫面頂端（祖先不能有 overflow:hidden，不然黏不住） */
+.nb-audio-bar {
+  position: sticky; top: 0.5rem; z-index: 20;
+  display: flex; align-items: center; gap: 0.75em;
+  margin: -0.5rem -0.5rem 1rem; padding: 0.45rem 0.75rem;
+  background: rgba(10, 10, 12, 0.88); backdrop-filter: blur(10px);
+  border: 1px solid var(--border-accent); border-radius: var(--r-lg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+.nb-audio-label { font-size: 0.8rem; color: var(--fg-muted); white-space: nowrap; }
+.nb-audio-bar audio { flex: 1; min-width: 0; height: 36px; }
+
 /* highlight.js：主題只管 token 顏色，背景沿用 pre 的深色（避免雙層底色） */
 .md-body pre code.hljs { background: transparent; padding: 0; }
 

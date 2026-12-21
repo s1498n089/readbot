@@ -131,6 +131,7 @@ createApp({
       lang: '', fmt: '', ch: '',   // 目前檢視的座標
       docHtml: '', docLoading: false,
       transFigs: [],      // 這章有譯圖的檔名（figX-Y.<語言碼>.png）；給 enhanceFigures 用
+      chAudio: '',        // ipynb 模式：這章有整章音訊（audio/<ch>/<ch>.mp3）時的網址，沒有＝''（不顯示播放器）
       tasks: [{ v: 'translate', label: '翻譯' }, { v: 'transcribe', label: '原文照錄' }],
       libraryOpen: false,  // 書庫 modal（書卡列表）
       createBox: { show: false, name: '', error: '', busy: false },  // 新增書 modal
@@ -198,6 +199,8 @@ createApp({
       this.ch = c;
       this.docLoading = true;
       this.docHtml = '';
+      this.chAudio = '';
+      if (this.fmt === 'ipynb') this._findChapterAudio(c, req);   // 另外查，不擋本文
       const q = new URLSearchParams({ lang: this.lang, fmt: this.fmt, ch: c });
       // 這份 doc 在 output/ 底下的目錄 → 用來把內文相對圖片路徑接成 server 端點
       const dir = `${this.lang}/${this.fmt}/${c}`;
@@ -221,6 +224,20 @@ createApp({
         this.docHtml = '<p class="ds-muted">（讀取失敗）</p>';
       } finally {
         if (req === this._docReq) this.docLoading = false;
+      }
+    },
+
+    // ipynb 模式：同語言的 audio/<ch>/ 有整章 <ch>.mp3 → 設 chAudio，檢視器上方顯示跟著捲動的播放器；只有分段 mp3 不算。
+    async _findChapterAudio(c, req) {
+      const q = new URLSearchParams({ lang: this.lang, fmt: 'audio', ch: c });
+      const id = encodeURIComponent(this.selectedId);
+      try {
+        const r = await fetch('/api/books/' + id + '/figs?' + q.toString());
+        const files = r.ok ? ((await r.json()).audio || []) : [];
+        if (req !== this._docReq || !files.includes(c + '.mp3')) return;   // 過期或沒有整章音訊
+        this.chAudio = `/api/books/${id}/output/${this.lang}/audio/${c}/${encodeURIComponent(c + '.mp3')}`;
+      } catch (e) {
+        console.error('findChapterAudio', e);
       }
     },
 
@@ -372,6 +389,6 @@ createApp({
     },
 
     _resetView() { this.lang = ''; this.fmt = ''; this._resetDoc(); },
-    _resetDoc() { this.ch = ''; this.docHtml = ''; this.docLoading = false; this._docReq = (this._docReq || 0) + 1; },   // 序號 +1：還在路上的舊請求作廢
+    _resetDoc() { this.ch = ''; this.docHtml = ''; this.chAudio = ''; this.docLoading = false; this._docReq = (this._docReq || 0) + 1; },   // 序號 +1：還在路上的舊請求作廢
   },
 }).mount('#app');

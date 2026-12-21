@@ -129,6 +129,11 @@
 
             <!-- 檢視器 -->
             <div class="ds-card p-6">
+              <!-- 整章音訊：ipynb 模式且這章有 audio/<ch>/<ch>.mp3 才出現；sticky＝往下捲時黏在畫面頂端，邊讀邊聽 -->
+              <div v-if="chAudio && fmt === 'ipynb'" class="nb-audio-bar">
+                <span class="nb-audio-label">🎧 整章朗讀</span>
+                <audio :key="chAudio" controls preload="metadata" :src="chAudio"></audio>
+              </div>
               <div v-if="docLoading" class="ds-muted text-center py-10">載入中…</div>
               <div v-else-if="docHtml" class="md-body ds-scroll" v-html="docHtml" ref="viewer"></div>
               <div v-else class="ds-muted text-center py-10">選一個章節來看。</div>
