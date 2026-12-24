@@ -111,6 +111,8 @@ uv run --project <readbot 根> python <readbot 根>/server.py --book-dir <書庫
 | `--reload` | 開發用：改 `server.py` 存檔就自動重啟 | 關閉 |
 | `--host` | 綁定位址 | `127.0.0.1`（只本機）。設 `0.0.0.0` 讓同區網／手機連（`/readbot:serve` 預設就這樣開）——⚠️ 同區網的裝置都能開看板、讀書庫，也能用無認證的管理端點（建／改／刪書），只在信任的網路用 |
 
+看板刪書要先輸入密碼（防誤觸，不是資安），預設 `3333`，可用 `DELETE_PASSWORD` 環境變數改。
+
 （平常用 `/readbot:serve` 開看板即可，這段是要手動跑或除錯時用。）
 
 plugin 的製作機制、發版流程與踩坑見 **[docs/plugin-tutorial.md](docs/plugin-tutorial.md)**。

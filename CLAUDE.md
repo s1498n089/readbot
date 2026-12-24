@@ -78,7 +78,7 @@ Lint/format：`uv run ruff format .`、`uv run ruff check --fix .`（手動跑�
 - 看板**不碰 output 內容**：產物（翻譯/數位化本文、插圖、有聲書）一律由 skill 寫。server 只做管理寫入——建書骨架（POST）、改 config（PUT）、刪書（DELETE），**不寫任何 output 產物**。
 - Jinja 停用（`template_folder=None`），`index.html` 以 `send_file` 原始檔服務，勿改成 template 渲染。
 - 靜態檔只開放 `frontend/`（`static_url_path='/frontend'`），`index.html` 由 `/` 另外回傳。別改回把整個 plugin 目錄當靜態目錄：在 repo 內開發時，`book/`、`.claude/`、`.browser/`（Chrome 登入資料）都在裡面。
-- 建／改／刪書端點沒有認證。server 預設只綁 127.0.0.1，但 serve skill 為了讓手機能看會加 `--host 0.0.0.0`，同一個 Wi-Fi 的裝置都能用——已知取捨。
+- 建／改／刪書端點沒有認證（刪書要帶 `X-Delete-Password` 標頭，預設 `3333`、環境變數 `DELETE_PASSWORD` 可改；只防誤觸、不是認證）。server 預設只綁 127.0.0.1，但 serve skill 為了讓手機能看會加 `--host 0.0.0.0`，同一個 Wi-Fi 的裝置都能用——已知取捨。
 - 路徑穿越守門：
   - 三個 output 讀檔端點（doc／figs／output）集中在 `_resolve_under_output()`（逐段驗名＋realpath）。
   - 刪書端點另有自己的 realpath 檢查。

@@ -37,6 +37,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))  # 前端靜態檔（index.htm
 # 書庫目錄：預設專案根的 book/（dev 在 repo 內跑時即 repo/book）；可用 BOOK_DIR 環境變數或 --book-dir 覆寫。
 # plugin 安裝後由 serve skill 補 --book-dir "$(pwd)/book" → 讀「使用者專案」的 book/。
 BOOK_DIR = os.environ.get("BOOK_DIR") or os.path.join(os.getcwd(), "book")
+# 刪書密碼：防誤觸用，不是資安（同網段的人照樣看得到前端送什麼）
+DELETE_PASSWORD = os.environ.get("DELETE_PASSWORD") or "3333"
 
 # 繞過 Jinja：template_folder=None。index.html 以原始檔案透過 send_file 提供（UTF-8）。
 # 靜態檔只開放 frontend/：別改回整個 ROOT——在 repo 內開發時 ROOT 底下有 book/、.claude/、
@@ -203,6 +205,8 @@ def api_book(book_id):
     if _safe_name(book_id) is None or not os.path.isdir(_book_path(book_id)):
         return jsonify({"error": "找不到該書"}), 404
     if request.method == "DELETE":
+        if request.headers.get("X-Delete-Password", "") != DELETE_PASSWORD:
+            return jsonify({"error": "密碼錯誤"}), 403
         p = _book_path(book_id)
         if os.path.islink(p) or getattr(os.path, "isjunction", lambda _: False)(p):
             return jsonify({"error": "這本書是連結（symlink／junction），不從看板刪"}), 400

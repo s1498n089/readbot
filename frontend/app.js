@@ -135,7 +135,7 @@ createApp({
       tasks: [{ v: 'translate', label: '翻譯' }, { v: 'transcribe', label: '原文照錄' }],
       libraryOpen: false,  // 書庫 modal（書卡列表）
       createBox: { show: false, name: '', error: '', busy: false },  // 新增書 modal
-      deleteBox: { show: false, book: null, busy: false, error: '' },  // 刪除書確認 modal
+      deleteBox: { show: false, book: null, busy: false, error: '', pw: '' },  // 刪除書確認 modal（要輸入密碼防誤觸）
       configSaved: false,
     };
   },
@@ -290,16 +290,26 @@ createApp({
     },
 
     // ----- 刪除書（DELETE 整個 book/<書>/ 資料夾，含 src/output；不可復原）-----
-    deleteBook(b) { this.deleteBox = { show: true, book: b, busy: false, error: '' }; },
+    deleteBook(b) {
+      this.deleteBox = { show: true, book: b, busy: false, error: '', pw: '' };
+      this.$nextTick(() => this.$refs.deletePw && this.$refs.deletePw.focus());
+    },
     async confirmDelete() {
       const b = this.deleteBox.book;
-      if (!b) return;
+      if (!b || this.deleteBox.busy) return;
+      if (!this.deleteBox.pw) { this.deleteBox.error = '請輸入密碼'; return; }
       this.deleteBox.busy = true; this.deleteBox.error = '';
       try {
-        const r = await fetch('/api/books/' + encodeURIComponent(b.id), { method: 'DELETE' });
+        const r = await fetch('/api/books/' + encodeURIComponent(b.id), {
+          method: 'DELETE', headers: { 'X-Delete-Password': this.deleteBox.pw },
+        });
         if (!r.ok) {
           const d = await r.json().catch(() => ({}));
           this.deleteBox.error = d.error || ('刪除失敗：' + r.status);
+          if (r.status === 403) {   // 密碼錯：清空讓他重打
+            this.deleteBox.pw = '';
+            this.$nextTick(() => this.$refs.deletePw && this.$refs.deletePw.focus());
+          }
           return;
         }
         this.deleteBox.show = false;
